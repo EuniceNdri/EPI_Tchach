@@ -102,27 +102,38 @@ body.mobile-app {
 }
 
 /* ==============================================================
- * 2. BARRE INFÉRIEURE (BOTTOM NAVIGATION)
+ * 2. BARRE INFÉRIEURE FLOTTANTE (CAPSULE STYLE IMAGE 1)
  * ============================================================== */
 .mobile-bottom-nav {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: calc(var(--mobile-nav-height) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  background: var(--community-surface, #ffffff);
-  border-top: 1px solid var(--community-line, #e2e8f0);
+  bottom: calc(14px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 430px;
+  height: 64px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 9999px;
   z-index: 1000;
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 12px 36px -4px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: all 0.25s ease;
+}
+
+[data-theme="dark"] .mobile-bottom-nav {
+  background: rgba(24, 24, 36, 0.95);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 16px 40px -4px rgba(0, 0, 0, 0.65), 0 0 1px 1px rgba(255, 255, 255, 0.06);
 }
 
 .mobile-bottom-nav-inner {
-  height: var(--mobile-nav-height);
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 0 0.5rem;
+  padding: 0 1rem;
   position: relative;
 }
 
@@ -132,27 +143,59 @@ body.mobile-app {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   color: #64748b;
   text-decoration: none;
   background: none;
   border: none;
   padding: 6px 0;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+[data-theme="dark"] .mobile-nav-item {
+  color: #94a3b8;
+}
+
+.mobile-nav-item:hover {
+  color: #0f172a;
+}
+
+[data-theme="dark"] .mobile-nav-item:hover {
+  color: #ffffff;
 }
 
 .mobile-nav-item.is-active {
-  color: #00685f;
+  color: #0f172a;
+}
+
+[data-theme="dark"] .mobile-nav-item.is-active {
+  color: #ffffff;
 }
 
 .mobile-nav-item .nav-icon {
-  font-size: 22px;
+  font-size: 24px;
+  transition: transform 0.2s ease;
 }
 
-.mobile-nav-item .nav-label {
-  font-size: 0.68rem;
-  font-weight: 700;
+.mobile-nav-item.is-active .nav-icon {
+  transform: translateY(-1px);
+}
+
+.nav-indicator-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #6366f1;
+  opacity: 0;
+  transform: scale(0);
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mobile-nav-item.is-active .nav-indicator-dot {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .nav-icon-wrap {
@@ -166,7 +209,7 @@ body.mobile-app {
   position: absolute;
   top: -4px;
   right: -8px;
-  background: #00685f;
+  background: #6366f1;
   color: #ffffff;
   font-size: 0.62rem;
   font-weight: 800;
@@ -180,29 +223,47 @@ body.mobile-app {
   border: 1.5px solid #ffffff;
 }
 
-/* Floating Action Button central */
+[data-theme="dark"] .mobile-badge-dot {
+  border-color: #181824;
+}
+
+/* Floating Action Button central (+) Style Image 1 */
 .mobile-nav-fab-wrap {
   position: relative;
-  top: -14px;
+  top: -16px;
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.mobile-nav-fab {
-  width: 48px;
-  height: 48px;
+.mobile-nav-fab-halo {
+  position: absolute;
+  width: 66px;
+  height: 66px;
   border-radius: 50%;
-  background: #00685f;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.2) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.mobile-nav-fab {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
   color: #ffffff;
-  border: 3px solid var(--community-surface, #ffffff);
-  box-shadow: 0 6px 16px rgba(0, 104, 95, 0.35);
+  border: 4px solid #ffffff;
+  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.55), 0 0 0 4px rgba(139, 92, 246, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+[data-theme="dark"] .mobile-nav-fab {
+  border-color: #181824;
+  box-shadow: 0 8px 28px rgba(139, 92, 246, 0.65), 0 0 0 4px rgba(139, 92, 246, 0.18);
 }
 
 .mobile-nav-fab:active {

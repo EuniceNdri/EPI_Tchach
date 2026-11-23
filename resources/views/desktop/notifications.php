@@ -126,6 +126,7 @@ $displayUnreadCount = max($unreadCount, $countUnreadDynamic);
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/community-shell.css"/>
 
   <style>
     @layer base {
@@ -296,116 +297,19 @@ $displayUnreadCount = max($unreadCount, $countUnreadDynamic);
   </header>
 
   <!-- ==============================================================
-   * BARRE LATÉRALE GAUCHE (DESKTOP ASIDE NAVIGATION)
+   * BARRE LATÉRALE GAUCHE UNIFIÉE (Style Image 2)
    * ============================================================== -->
-  <aside class="fixed left-0 top-16 bottom-0 w-64 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.02)] z-30 flex flex-col justify-between py-space-md border-r border-surface-container/60">
-    <div class="flex flex-col overflow-y-auto px-space-md">
-      <div class="mb-space-lg">
-        <span class="px-space-sm font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Navigation Campus</span>
-        <nav class="mt-space-sm flex flex-col gap-1">
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('salon') ?>">
-            <span class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-lg">forum</span>
-              <span>Fil public / Salon</span>
-            </span>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('salon') ?>?view=zones">
-            <span class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-lg">grid_view</span>
-              <span>Mes Zones</span>
-            </span>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('amis') ?>">
-            <span class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-lg">group</span>
-              <span>Amis & Entraide</span>
-            </span>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('binomes') ?>">
-            <span class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-lg">handshake</span>
-              <span>Binômage & Mentorat</span>
-            </span>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('messages') ?>">
-            <span class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-lg">chat</span>
-              <span>Messagerie</span>
-            </span>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl bg-primary-container text-on-primary-container font-semibold font-label-md text-label-md shadow-xs transition-all" href="<?= url('notifications') ?>">
-            <span class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">notifications</span>
-              <span>Notifications</span>
-            </span>
-            <?php if ($displayUnreadCount > 0): ?>
-              <span class="px-1.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[10px] font-bold" id="aside-unread-pill">
-                <?= $displayUnreadCount ?>
-              </span>
-            <?php endif; ?>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('profile') ?>">
-            <span class="flex items-center gap-2.5">
-              <span class="material-symbols-outlined text-lg">person</span>
-              <span>Mon Profil</span>
-            </span>
-          </a>
-        </nav>
-      </div>
-
-      <!-- Salons & Zones favorites -->
-      <div class="mb-space-md">
-        <div class="flex items-center justify-between px-space-sm mb-space-sm">
-          <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Salons &amp; Zones</span>
-          <a href="<?= url('salon') ?>" aria-label="Explorer les zones" class="text-primary hover:text-primary-container transition-colors">
-            <span class="material-symbols-outlined text-base">add</span>
-          </a>
-        </div>
-        <div class="flex flex-col gap-1">
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body-sm text-body-sm transition-all" href="<?= url('salon') ?>">
-            <span class="truncate">Promo Info <?= $userAnnee ?>ème Année</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[10px] font-semibold">Général</span>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body-sm text-body-sm transition-all" href="<?= url('salon') ?>">
-            <span class="truncate">Entraide &amp; Exercices</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-secondary-container/20 text-secondary font-label-sm text-[10px]">Actif</span>
-          </a>
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body-sm text-body-sm transition-all" href="<?= url('binomes') ?>">
-            <span class="truncate">Parrainage L1 / L2</span>
-            <span class="px-1.5 py-0.5 rounded-full bg-primary-container/20 text-primary font-label-sm text-[10px]">Ouvert</span>
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pied de Sidebar -->
-    <div class="px-space-md pt-space-sm border-t border-surface-container">
-      <?php if ($userRole === 'administrateur'): ?>
-        <nav class="mb-space-sm">
-          <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary font-label-md text-label-md transition-all" href="<?= url('admin') ?>">
-            <span class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-base text-secondary">admin_panel_settings</span>
-              <span>Administration</span>
-            </span>
-          </a>
-        </nav>
-      <?php endif; ?>
-      <div class="flex items-center justify-between px-space-sm text-outline font-label-sm text-label-sm">
-        <div class="flex items-center gap-1">
-          <span class="w-2 h-2 rounded-full bg-primary inline-block"></span>
-          <span>Campus Virtuel</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <a class="hover:text-on-surface transition-colors" href="<?= url('logout') ?>">Déconnexion</a>
-        </div>
-      </div>
-    </div>
-  </aside>
+  <div style="position:fixed; left:16px; top:76px; bottom:16px; z-index:30;">
+    <?php 
+      $activeNav = 'notifications';
+      include ROOT_PATH . '/resources/views/desktop/partials/desktop-sidebar.php'; 
+    ?>
+  </div>
 
   <!-- ==============================================================
    * CONTENU PRINCIPAL (~68% flux central / ~32% widgets contextuels)
    * ============================================================== -->
-  <div class="pl-64">
+  <div class="pl-[304px]">
     <main class="relative pt-20 bg-surface min-h-screen px-gutter pb-space-xl">
       <div class="flex flex-col w-full">
 

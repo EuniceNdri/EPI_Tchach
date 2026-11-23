@@ -224,7 +224,14 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
     </div>
   </header>
 
-  <main class="binomage-container">
+  <!-- 2-Column Responsive Layout avec Sidebar Unifiée -->
+  <div class="epi-salon-grid">
+    <?php 
+      $activeNav = 'binomes';
+      include ROOT_PATH . '/resources/views/desktop/partials/desktop-sidebar.php'; 
+    ?>
+
+    <main class="binomage-container">
 
     <!-- HERO HEADER DU BINÔMAGE -->
     <section class="binomage-hero">
@@ -618,6 +625,7 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
     <?php endif; ?>
 
   </main>
+  </div><!-- /.epi-salon-grid -->
 
   <!-- MODALE DE DEMANDE DE MENTORAT (Mentoré -> Mentor) -->
   <div id="quickMentorModal" class="modal-backdrop-profile" role="dialog" aria-modal="true" style="display:none; align-items:center; justify-content:center;">

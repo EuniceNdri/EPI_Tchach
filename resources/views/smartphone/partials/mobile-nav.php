@@ -18,44 +18,50 @@ if (str_contains($currentUri, '/messages')) {
     $activeTab = 'binomage';
 }
 ?>
-<!-- Barre de Navigation Inférieure Mobile (Fixed Bottom) -->
+<!-- Barre de Navigation Inférieure Mobile (Capsule Flottante Style Image 1) -->
 <nav class="mobile-bottom-nav" aria-label="Navigation mobile principale">
   <div class="mobile-bottom-nav-inner">
     
-    <!-- 1. Fil Campus -->
-    <a href="<?= $mobileNavBase ?>/salon" class="mobile-nav-item <?= $activeTab === 'salon' ? 'is-active' : '' ?>">
-      <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'salon' ? "font-variation-settings: 'FILL' 1;" : '' ?>">dynamic_feed</span>
-      <span class="nav-label">Salon</span>
+    <!-- 1. Accueil / Salon -->
+    <a href="<?= $mobileNavBase ?>/salon" class="mobile-nav-item <?= $activeTab === 'salon' ? 'is-active' : '' ?>" title="Salon">
+      <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'salon' ? "font-variation-settings: 'FILL' 1;" : '' ?>">home</span>
+      <span class="nav-indicator-dot"></span>
     </a>
 
-    <!-- 2. Zones & Salons (ouvre le tiroir des zones sur mobile) -->
-    <button type="button" class="mobile-nav-item" id="mobileOpenZonesDrawer" aria-label="Explorer les zones">
-      <span class="material-symbols-outlined nav-icon">diversity_3</span>
-      <span class="nav-label">Zones</span>
-    </button>
-
-    <!-- 3. Bouton Central Publier (+) -->
-    <div class="mobile-nav-fab-wrap">
-      <button type="button" class="mobile-nav-fab" id="mobileFabPublish" data-open-create-post-modal aria-label="Créer une publication">
-        <span class="material-symbols-outlined" style="font-size:26px;">add</span>
-      </button>
-    </div>
-
-    <!-- 4. Messagerie -->
-    <a href="<?= $mobileNavBase ?>/messages" class="mobile-nav-item <?= $activeTab === 'messages' ? 'is-active' : '' ?>">
+    <!-- 2. Messagerie -->
+    <a href="<?= $mobileNavBase ?>/messages" class="mobile-nav-item <?= $activeTab === 'messages' ? 'is-active' : '' ?>" title="Messages">
       <div class="nav-icon-wrap">
-        <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'messages' ? "font-variation-settings: 'FILL' 1;" : '' ?>">chat_bubble</span>
+        <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'messages' ? "font-variation-settings: 'FILL' 1;" : '' ?>">chat_bubble_outline</span>
         <?php if (!empty($unreadMessagesCount) && $unreadMessagesCount > 0): ?>
           <span class="mobile-badge-dot"><?= $unreadMessagesCount > 9 ? '9+' : (int)$unreadMessagesCount ?></span>
         <?php endif; ?>
       </div>
-      <span class="nav-label">Messages</span>
+      <span class="nav-indicator-dot"></span>
     </a>
 
-    <!-- 5. Profil / Plus -->
-    <a href="<?= $mobileNavBase ?>/profil" class="mobile-nav-item <?= $activeTab === 'profile' ? 'is-active' : '' ?>">
-      <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'profile' ? "font-variation-settings: 'FILL' 1;" : '' ?>">person</span>
-      <span class="nav-label">Profil</span>
+    <!-- 3. Bouton Central Publier Flottant Élevé (+) -->
+    <div class="mobile-nav-fab-wrap">
+      <div class="mobile-nav-fab-halo" aria-hidden="true"></div>
+      <button type="button" class="mobile-nav-fab" id="mobileFabPublish" data-open-create-post-modal aria-label="Créer une publication">
+        <span class="material-symbols-outlined" style="font-size:28px;">add</span>
+      </button>
+    </div>
+
+    <!-- 4. Notifications -->
+    <a href="<?= $mobileNavBase ?>/notifications" class="mobile-nav-item <?= $activeTab === 'notifications' ? 'is-active' : '' ?>" title="Notifications">
+      <div class="nav-icon-wrap">
+        <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'notifications' ? "font-variation-settings: 'FILL' 1;" : '' ?>">notifications_none</span>
+        <?php if (!empty($unreadCount) && $unreadCount > 0): ?>
+          <span class="mobile-badge-dot"><?= $unreadCount > 9 ? '9+' : (int)$unreadCount ?></span>
+        <?php endif; ?>
+      </div>
+      <span class="nav-indicator-dot"></span>
+    </a>
+
+    <!-- 5. Profil -->
+    <a href="<?= $mobileNavBase ?>/profil" class="mobile-nav-item <?= $activeTab === 'profile' ? 'is-active' : '' ?>" title="Mon Profil">
+      <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'profile' ? "font-variation-settings: 'FILL' 1;" : '' ?>">person_outline</span>
+      <span class="nav-indicator-dot"></span>
     </a>
 
   </div>

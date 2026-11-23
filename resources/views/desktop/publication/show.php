@@ -134,7 +134,14 @@ $roleLabels = [
     </div>
   </header>
 
-  <main class="publication-detail-layout">
+  <!-- Layout Harmonisé avec Sidebar Unifiée -->
+  <div class="epi-salon-grid has-rightbar">
+    <?php 
+      $activeNav = 'salon';
+      include ROOT_PATH . '/resources/views/desktop/partials/desktop-sidebar.php'; 
+    ?>
+
+    <main class="publication-detail-layout">
     <section class="publication-detail-main" aria-label="Publication et commentaires">
       <article class="epi-post-card publication-full-card" data-live-publication-id="<?= (int)$publication['id'] ?>">
         <div class="epi-card-header">
@@ -465,6 +472,7 @@ $roleLabels = [
       </div>
     </aside>
   </main>
+  </div><!-- /.epi-salon-grid -->
   <?php include ROOT_PATH . '/resources/views/desktop/partials/report-modal.php'; ?>
   <script src="<?= htmlspecialchars($asset) ?>/js/desktop/salon.js?v=<?= (int)filemtime(ROOT_PATH . '/public/assets/js/desktop/salon.js') ?>"></script>
   <script src="<?= htmlspecialchars($asset) ?>/js/feedback.js" defer></script>
