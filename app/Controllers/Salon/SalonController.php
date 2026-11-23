@@ -196,7 +196,7 @@ class SalonController {
         $flashError = $_SESSION['flash_error'] ?? '';
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
-        require_once ROOT_PATH . '/resources/views/desktop/salon/salon_generale.php';
+        require_once getViewPath('salon/salon_generale.php');
     }
 
     public function mentionableUsers(): void {

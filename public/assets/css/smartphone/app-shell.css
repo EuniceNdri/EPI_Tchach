@@ -1,0 +1,312 @@
+/**
+ * public/assets/css/smartphone/app-shell.css
+ * Styles de base et shell applicatif mobile (Mobile First) pour EPI Tchach
+ */
+
+:root {
+  --mobile-nav-height: 62px;
+  --mobile-topbar-height: 56px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+/* Base Body */
+body.mobile-app {
+  padding-top: calc(var(--mobile-topbar-height) + var(--safe-top));
+  padding-bottom: calc(var(--mobile-nav-height) + var(--safe-bottom) + 16px);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--community-bg, #f8fafc);
+  color: var(--community-text, #0f172a);
+}
+
+/* ==============================================================
+ * 1. TOPBAR MOBILE
+ * ============================================================== */
+.mobile-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--mobile-topbar-height) + var(--safe-top));
+  padding-top: var(--safe-top);
+  background: var(--community-surface, #ffffff);
+  border-bottom: 1px solid var(--community-line, #e2e8f0);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.mobile-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+}
+
+.mobile-brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.mobile-brand-title {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #00685f;
+  letter-spacing: -0.02em;
+}
+
+.mobile-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mobile-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 104, 95, 0.06);
+  color: var(--community-text, #1e293b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  text-decoration: none;
+}
+
+.mobile-icon-btn .mobile-badge-counter {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+/* ==============================================================
+ * 2. BARRE INFÉRIEURE (BOTTOM NAVIGATION)
+ * ============================================================== */
+.mobile-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--mobile-nav-height) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--community-surface, #ffffff);
+  border-top: 1px solid var(--community-line, #e2e8f0);
+  z-index: 1000;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.mobile-bottom-nav-inner {
+  height: var(--mobile-nav-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 0.5rem;
+  position: relative;
+}
+
+.mobile-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #64748b;
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 6px 0;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.mobile-nav-item.is-active {
+  color: #00685f;
+}
+
+.mobile-nav-item .nav-icon {
+  font-size: 22px;
+}
+
+.mobile-nav-item .nav-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.nav-icon-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-badge-dot {
+  position: absolute;
+  top: -4px;
+  right: -8px;
+  background: #00685f;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #ffffff;
+}
+
+/* Floating Action Button central */
+.mobile-nav-fab-wrap {
+  position: relative;
+  top: -14px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobile-nav-fab {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #00685f;
+  color: #ffffff;
+  border: 3px solid var(--community-surface, #ffffff);
+  box-shadow: 0 6px 16px rgba(0, 104, 95, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mobile-nav-fab:active {
+  transform: scale(0.92);
+}
+
+/* ==============================================================
+ * 3. TIROIR DES ZONES MOBILE (SLIDE-OVER)
+ * ============================================================== */
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  animation: mobileFadeIn 0.2s ease-out;
+}
+
+.mobile-drawer-panel {
+  width: 85%;
+  max-width: 320px;
+  height: 100%;
+  background: var(--community-surface, #ffffff);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  animation: mobileSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mobile-drawer-header {
+  padding: 1.25rem 1rem 1rem;
+  border-bottom: 1px solid var(--community-line, #e2e8f0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mobile-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-drawer-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  color: var(--community-text, #1e293b);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 2px;
+  transition: background 0.15s ease;
+}
+
+.mobile-drawer-link:hover,
+.mobile-drawer-link.is-active {
+  background: rgba(0, 104, 95, 0.08);
+  color: #00685f;
+  font-weight: 700;
+}
+
+.mobile-zone-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00685f;
+  flex-shrink: 0;
+}
+
+@keyframes mobileFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mobileSlideIn {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+/* Support Dark Mode */
+[data-theme="dark"] .mobile-topbar,
+[data-theme="dark"] .mobile-bottom-nav,
+[data-theme="dark"] .mobile-drawer-panel {
+  background: #141d1f;
+  border-color: #263538;
+}
+
+[data-theme="dark"] .mobile-icon-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .mobile-nav-item {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .mobile-nav-fab {
+  border-color: #141d1f;
+}
+
+[data-theme="dark"] .mobile-drawer-link {
+  color: #e2e8f0;
+}

@@ -415,3 +415,49 @@ if (!function_exists('renderUserBadges')) {
         return $html;
     }
 }
+
+if (!function_exists('isMobileDevice')) {
+    /**
+     * Détecte si la requête provient d'un smartphone ou si le mode mobile est forcé.
+     */
+    function isMobileDevice(): bool
+    {
+        if (isset($_GET['device'])) {
+            $forced = strtolower(trim((string)$_GET['device']));
+            if ($forced === 'mobile' || $forced === 'smartphone') {
+                $_SESSION['device_preference'] = 'smartphone';
+                return true;
+            }
+            if ($forced === 'desktop') {
+                $_SESSION['device_preference'] = 'desktop';
+                return false;
+            }
+        }
+
+        if (isset($_SESSION['device_preference'])) {
+            return $_SESSION['device_preference'] === 'smartphone';
+        }
+
+        $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
+        return (bool)preg_match('/(?:iphone|ipod|windows phone|blackberry|opera mini|mobile|android.*mobile)/i', $userAgent);
+    }
+}
+
+if (!function_exists('getViewPath')) {
+    /**
+     * Résout automatiquement le chemin de la vue (smartphone en priorité si mobile, avec repli desktop).
+     */
+    function getViewPath(string $subpath): string
+    {
+        $cleanPath = ltrim($subpath, '/');
+        $device = isMobileDevice() ? 'smartphone' : 'desktop';
+        
+        $candidate = ROOT_PATH . '/resources/views/' . $device . '/' . $cleanPath;
+        if (file_exists($candidate)) {
+            return $candidate;
+        }
+
+        // Repli automatique sur la vue desktop si la vue smartphone dédiée n'existe pas encore
+        return ROOT_PATH . '/resources/views/desktop/' . $cleanPath;
+    }
+}

@@ -145,7 +145,7 @@ class SocialController
         $flashSuccess = (string)($_SESSION['flash_success'] ?? '');
         $flashError = (string)($_SESSION['flash_error'] ?? '');
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
-        require ROOT_PATH . '/resources/views/desktop/messages/index.php';
+        require getViewPath('messages/index.php');
     }
 
     public function sendGroupMessage(): void
@@ -202,7 +202,7 @@ class SocialController
         $flashError = (string)($_SESSION['flash_error'] ?? '');
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
-        require ROOT_PATH . '/resources/views/desktop/friends/index.php';
+        require getViewPath('friends/index.php');
     }
 
     public function friendAction(): void

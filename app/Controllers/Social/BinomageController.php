@@ -40,7 +40,7 @@ class BinomageController
         $flashError = (string)($_SESSION['flash_error'] ?? '');
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
 
-        require_once ROOT_PATH . '/resources/views/desktop/binomages/index.php';
+        require_once getViewPath('binomages/index.php');
     }
 
     public function action(): void

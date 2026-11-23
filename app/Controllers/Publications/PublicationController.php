@@ -768,7 +768,7 @@ class PublicationController {
         $socialModel = new Social($this->pdo);
         $unreadMessagesCount = $socialModel->getUnreadMessageCount($userId);
 
-        require ROOT_PATH . '/resources/views/desktop/publication/show.php';
+        require getViewPath('publication/show.php');
     }
 
     private function isAjaxRequest(): bool

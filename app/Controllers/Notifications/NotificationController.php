@@ -83,7 +83,7 @@ class NotificationController {
             exit;
         }
 
-        require_once ROOT_PATH . '/resources/views/desktop/notifications.php';
+        require_once getViewPath('notifications.php');
     }
 
     /**

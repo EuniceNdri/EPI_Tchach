@@ -396,7 +396,7 @@ class ProfileController {
             }
         }
 
-        require_once ROOT_PATH . '/resources/views/desktop/profile/index.php';
+        require_once getViewPath('profile/index.php');
     }
 
     /**
