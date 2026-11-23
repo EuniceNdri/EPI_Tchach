@@ -301,7 +301,7 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
             </svg>
             <div class="campus-banner-badge">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-              <span>Campus Yamoussoukro • INP-HB / EPI</span>
+              <span>Campus Yamoussoukro • EPI</span>
             </div>
           </div>
 
@@ -366,12 +366,18 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
                   <span>🎓 Espace Binômage</span>
                 </a>
               <?php else: ?>
-                <!-- 1. ACTIONS SOCIALES (AMIS) -->
-                <?php if ($friendshipState === 'friends'): ?>
+                <?php $isBinomeAccepted = (!empty($binomageRelation) && $binomageRelation['statut'] === 'accepte'); ?>
+
+                <!-- 1. BOUTON MESSAGE PRIVÉ (Autorisé si amis OU si binôme accepté) -->
+                <?php if ($friendshipState === 'friends' || $isBinomeAccepted): ?>
                   <a class="campus-profile-btn primary" href="<?= $base ?>/messages?user=<?= (int)$user['id'] ?>">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                     <span>Message privé</span>
                   </a>
+                <?php endif; ?>
+
+                <!-- 2. ACTIONS SOCIALES (AMIS) -->
+                <?php if ($friendshipState === 'friends'): ?>
                   <form method="post" action="<?= $base ?>/friends/action" style="display:inline;">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($socialCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="user_id" value="<?= (int)$user['id'] ?>">
@@ -409,15 +415,15 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
                     <input type="hidden" name="user_id" value="<?= (int)$user['id'] ?>">
                     <input type="hidden" name="action" value="request">
                     <input type="hidden" name="return_url" value="profile?id=<?= (int)$user['id'] ?>">
-                    <button class="campus-profile-btn primary" type="submit">
+                    <button class="campus-profile-btn <?= $isBinomeAccepted ? 'secondary' : 'primary' ?>" type="submit">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m-3-3h6"/></svg>
                       <span>Ajouter en ami</span>
                     </button>
                   </form>
                 <?php endif; ?>
 
-                <!-- 2. ACTIONS BINÔMAGE (MENTORAT ACADÉMIQUE SÉPARÉ) -->
-                <?php if (!empty($binomageRelation) && $binomageRelation['statut'] === 'accepte'): ?>
+                <!-- 3. ACTIONS BINÔMAGE (MENTORAT ACADÉMIQUE SÉPARÉ) -->
+                <?php if ($isBinomeAccepted): ?>
                   <?php if ((int)$binomageRelation['mentor_id'] === (int)$user['id']): ?>
                     <span class="campus-profile-btn" style="background:#0d9488; color:#fff; font-weight:700; cursor:default;">
                       🎓 Mon Mentor

@@ -268,11 +268,15 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
       </div>
 
       <!-- Salons & Zones favorites -->
-      <?php if (!empty($zones)): ?>
-        <div class="campus-sidebar-section">
-          <div class="campus-section-header">
-            <span class="campus-section-title">Salons & Zones</span>
-          </div>
+      <div class="campus-sidebar-section">
+        <div class="campus-section-header" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.5rem;">
+          <span class="campus-section-title">Salons & Zones</span>
+          <button type="button" class="campus-zone-create-btn" data-open-create-zone-modal style="background:rgba(0,104,95,0.08); border:none; color:var(--campus-primary, #00685f); cursor:pointer; font-size:0.75rem; font-weight:700; display:inline-flex; align-items:center; gap:2px; padding:3px 8px; border-radius:6px; transition:all 0.2s;" title="Créer une zone (Publique ou Privée)">
+            <span class="material-symbols-outlined" style="font-size:15px;">add</span>
+            <span>Créer</span>
+          </button>
+        </div>
+        <?php if (!empty($zones)): ?>
           <div class="campus-zones-list">
             <?php
             $zoneDots = ['dot-teal', 'dot-amber', 'dot-orange', 'dot-blue', 'dot-purple'];
@@ -280,11 +284,15 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               $isZoneSelected = ($selectedZone !== null && (int)$selectedZone['id'] === (int)$zoneItem['id']);
               $catCount = count($zoneItem['categories'] ?? []);
               $dotClass = $zoneDots[$idx % count($zoneDots)];
+              $isPriveZone = ($zoneItem['visibilite'] ?? 'public') === 'prive';
             ?>
               <a href="<?= $base ?>/salon?zone=<?= (int)$zoneItem['id'] ?>" class="campus-zone-link <?= $isZoneSelected ? 'is-active' : '' ?>">
                 <div class="campus-zone-title-wrap">
                   <span class="campus-zone-dot <?= $dotClass ?>"></span>
                   <span class="campus-zone-name"><?= htmlspecialchars($zoneItem['nom']) ?></span>
+                  <?php if ($isPriveZone): ?>
+                    <span class="material-symbols-outlined" style="font-size:13px; color:#94a3b8; margin-left:3px;" title="Zone privée">lock</span>
+                  <?php endif; ?>
                 </div>
                 <span class="campus-zone-badge"><?= $catCount ?></span>
               </a>
@@ -301,8 +309,12 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               <?php endif; ?>
             <?php endforeach; ?>
           </div>
-        </div>
-      <?php endif; ?>
+        <?php else: ?>
+          <div style="font-size:0.8rem; color:#94a3b8; padding:0.5rem 0.25rem;">
+            Aucune zone disponible. Cliquez sur <strong>Créer</strong> pour lancer votre premier espace.
+          </div>
+        <?php endif; ?>
+      </div>
     </div>
 
     <!-- Pied de Sidebar : Admin & Statut -->
@@ -356,23 +368,122 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
         </div>
       <?php endif; ?>
 
+      <!-- Invitations de zone en attente -->
+      <?php if (!empty($userPendingInvitations)): ?>
+        <div class="campus-zone-invitations-banner" style="margin-bottom:1.25rem;">
+          <?php foreach ($userPendingInvitations as $invitation): ?>
+            <div style="background:linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border:1.5px solid #86efac; border-radius:14px; padding:1rem 1.25rem; margin-bottom:0.75rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; box-shadow:0 4px 12px rgba(16, 185, 129, 0.08);">
+              <div style="display:flex; align-items:center; gap:0.85rem;">
+                <div style="width:42px; height:42px; border-radius:10px; background:#10b981; color:#ffffff; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                  <span class="material-symbols-outlined" style="font-size:24px;">mail</span>
+                </div>
+                <div>
+                  <div style="font-weight:700; color:#065f46; font-size:0.95rem;">
+                    Invitation à rejoindre « <?= htmlspecialchars($invitation['zone_nom']) ?> »
+                  </div>
+                  <div style="font-size:0.82rem; color:#047857; margin-top:2px;">
+                    <strong><?= htmlspecialchars(trim($invitation['inviteur_prenom'] . ' ' . $invitation['inviteur_nom'])) ?></strong> vous a invité à intégrer cette zone <?= ($invitation['visibilite'] ?? 'prive') === 'prive' ? 'privée 🔒' : 'publique 🌍' ?>.
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.5rem;">
+                <form method="post" action="<?= $base ?>/zone/invitation/respond" style="margin:0;">
+                  <input type="hidden" name="invitation_id" value="<?= (int)$invitation['id'] ?>">
+                  <input type="hidden" name="zone_id" value="<?= (int)$invitation['zone_id'] ?>">
+                  <input type="hidden" name="decision" value="acceptee">
+                  <button type="submit" style="background:#059669; color:#ffffff; border:none; padding:0.5rem 1rem; border-radius:8px; font-weight:700; font-size:0.85rem; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 6px rgba(5, 150, 105, 0.3);">
+                    <span class="material-symbols-outlined" style="font-size:18px;">check</span>
+                    <span>Accepter</span>
+                  </button>
+                </form>
+                <form method="post" action="<?= $base ?>/zone/invitation/respond" style="margin:0;">
+                  <input type="hidden" name="invitation_id" value="<?= (int)$invitation['id'] ?>">
+                  <input type="hidden" name="zone_id" value="<?= (int)$invitation['zone_id'] ?>">
+                  <input type="hidden" name="decision" value="refusee">
+                  <button type="submit" style="background:#ffffff; color:#dc2626; border:1px solid #fca5a5; padding:0.5rem 0.85rem; border-radius:8px; font-weight:600; font-size:0.85rem; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                    <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+                    <span>Décliner</span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+
       <!-- Bannière En-tête avec métriques en direct -->
       <div class="campus-banner-card">
         <div class="campus-banner-glow"></div>
         <div class="campus-banner-left">
           <div class="campus-banner-icon">
-            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">forum</span>
+            <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">
+              <?= $selectedZone !== null && ($selectedZone['visibilite'] ?? 'public') === 'prive' ? 'lock' : 'forum' ?>
+            </span>
           </div>
           <div>
-            <div class="campus-banner-title-row">
+            <div class="campus-banner-title-row" style="display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem;">
               <h1><?= $selectedZone !== null ? htmlspecialchars($selectedZone['nom']) : 'Salon Général Campus' ?></h1>
-              <span class="campus-badge-live">En direct</span>
+              <?php if ($selectedZone !== null): ?>
+                <?php if (($selectedZone['visibilite'] ?? 'public') === 'prive'): ?>
+                  <span class="campus-badge-live" style="background:rgba(239, 68, 68, 0.15); color:#ef4444; border:1px solid rgba(239, 68, 68, 0.25);">🔒 Privée</span>
+                <?php else: ?>
+                  <span class="campus-badge-live" style="background:rgba(0, 104, 95, 0.12); color:#00685f; border:1px solid rgba(0, 104, 95, 0.2);">🌍 Publique</span>
+                <?php endif; ?>
+
+                <?php if ($isZoneMember): ?>
+                  <span style="display:inline-flex; align-items:center; gap:3px; padding:3px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; background:rgba(16, 185, 129, 0.12); color:#059669;">
+                    <span class="material-symbols-outlined" style="font-size:14px;">check_circle</span>
+                    <?= $zoneUserRole === 'admin_zone' ? '👑 Admin de la zone' : 'Membre' ?>
+                  </span>
+                <?php endif; ?>
+              <?php else: ?>
+                <span class="campus-badge-live">En direct</span>
+              <?php endif; ?>
             </div>
             <p class="campus-banner-desc">
               <?= $selectedZone !== null
                 ? htmlspecialchars((string)($selectedZone['description'] ?? 'Espace d’échange officiel et d’entraide académique pour cette zone.'))
                 : 'L’agora universitaire : discussions ouvertes, cours partagés, entraide et annonces officielles.' ?>
             </p>
+
+            <?php if ($selectedZone !== null): ?>
+              <div class="campus-zone-actions-bar" style="margin-top:0.75rem; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <?php if ($isZoneMember): ?>
+                  <?php if ($zoneUserRole === 'admin_zone' || in_array($userRole, ['administrateur', 'admin'], true)): ?>
+                    <button type="button" class="campus-btn-outline" data-open-invite-zone-modal data-zone-id="<?= (int)$selectedZone['id'] ?>" data-zone-name="<?= htmlspecialchars($selectedZone['nom']) ?>" style="background:rgba(0, 104, 95, 0.08); border:1px solid #00685f; color:#00685f; font-size:0.8rem; font-weight:700; padding:5px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                      <span class="material-symbols-outlined" style="font-size:16px;">person_add</span>
+                      <span>Inviter des membres</span>
+                    </button>
+                  <?php endif; ?>
+                  
+                  <?php if (($selectedZone['type_zone'] ?? '') !== 'filiere'): ?>
+                    <form method="post" action="<?= $base ?>/zone/leave" onsubmit="return confirm('Êtes-vous sûr de vouloir quitter cette zone ?');" style="margin:0; display:inline;">
+                      <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                      <button type="submit" style="background:transparent; border:1px solid #cbd5e1; color:#64748b; font-size:0.8rem; font-weight:600; padding:5px 10px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                        <span class="material-symbols-outlined" style="font-size:15px;">logout</span>
+                        <span>Quitter la zone</span>
+                      </button>
+                    </form>
+                  <?php endif; ?>
+
+                <?php else: ?>
+                  <?php if (($selectedZone['visibilite'] ?? 'public') === 'public'): ?>
+                    <form method="post" action="<?= $base ?>/zone/join" style="margin:0; display:inline;">
+                      <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                      <button type="submit" style="background:#00685f; color:#ffffff; border:none; font-size:0.85rem; font-weight:700; padding:6px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 3px 10px rgba(0, 104, 95, 0.25);">
+                        <span class="material-symbols-outlined" style="font-size:18px;">group_add</span>
+                        <span>Rejoindre la zone</span>
+                      </button>
+                    </form>
+                  <?php else: ?>
+                    <span style="font-size:0.82rem; color:#dc2626; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
+                      <span class="material-symbols-outlined" style="font-size:16px;">lock</span>
+                      <span>Zone privée · Accès restreint sur invitation</span>
+                    </span>
+                  <?php endif; ?>
+                <?php endif; ?>
+              </div>
+            <?php endif; ?>
           </div>
         </div>
         <div class="campus-banner-metrics">
@@ -556,53 +667,90 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
          * ============================================================ -->
         <section class="campus-col-center">
 
-          <!-- 1. Compositeur In-Feed Interactif (3 types de posts) -->
-          <div class="campus-composer-box">
-            <div class="campus-composer-type-tabs">
-              <button type="button" class="campus-tab-type is-active" data-select-type="discussion">
-                <span class="material-symbols-outlined">chat_bubble</span>
-                <span>Discussion</span>
-              </button>
-              <button type="button" class="campus-tab-type" data-select-type="annonce">
-                <span class="material-symbols-outlined icon-amber">campaign</span>
-                <span>Annonce</span>
-              </button>
-              <button type="button" class="campus-tab-type" data-select-type="sondage">
-                <span class="material-symbols-outlined icon-tertiary">ballot</span>
-                <span>Sondage</span>
-              </button>
+        <?php if ($selectedZone !== null && !$isZoneMember && ($selectedZone['visibilite'] ?? 'public') === 'prive'): ?>
+          <!-- Zone Privée Verrouillée pour les non-membres -->
+          <div class="campus-empty-card" style="padding:3.5rem 2rem; text-align:center; background:#ffffff; border-radius:18px; border:1px solid #e2e8f0; margin-top:0.5rem; box-shadow:0 4px 16px rgba(0,0,0,0.04);">
+            <div style="width:64px; height:64px; border-radius:50%; background:rgba(239, 68, 68, 0.1); color:#ef4444; display:flex; align-items:center; justify-content:center; margin:0 auto 1.25rem;">
+              <span class="material-symbols-outlined" style="font-size:36px;">lock</span>
             </div>
+            <h2 style="font-size:1.35rem; font-weight:800; color:#0f172a; margin-bottom:0.5rem;">Cette zone est privée</h2>
+            <p style="color:#64748b; max-width:440px; margin:0 auto 1.5rem; line-height:1.5;">
+              L'accès aux publications, documents et discussions de ce salon est strictement réservé aux membres invités par les administrateurs de la zone.
+            </p>
+            <a href="<?= $base ?>/salon" class="campus-btn-primary" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none; padding:0.65rem 1.25rem; border-radius:10px; background:#00685f; color:#ffffff; font-weight:700;">
+              <span class="material-symbols-outlined">arrow_back</span>
+              <span>Retour au Salon Général</span>
+            </a>
+          </div>
+        <?php else: ?>
 
-            <div class="campus-composer-input-row">
-              <div class="campus-composer-avatar">
-                <?= renderAvatar($_SESSION['user_prenom'] ?? '', $_SESSION['user_nom'] ?? '', $sessionAvatarUrl, 40, false) ?>
+          <?php if ($selectedZone !== null && !$isZoneMember): ?>
+            <!-- Invitation à rejoindre la zone publique pour publier -->
+            <div style="background:var(--admin-card, #ffffff); border:1.5px dashed #cbd5e1; border-radius:14px; padding:1.25rem 1.5rem; margin-bottom:1.5rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; box-shadow:0 2px 8px rgba(0,0,0,0.03);">
+              <div style="display:flex; align-items:center; gap:0.75rem;">
+                <span class="material-symbols-outlined" style="font-size:26px; color:#00685f;">group_add</span>
+                <div>
+                  <strong style="color:#0f172a; font-size:0.95rem; display:block;">Vous visitez cette zone publique</strong>
+                  <span style="font-size:0.83rem; color:#64748b;">Rejoignez la zone pour publier des messages, lancer des sondages et échanger avec la communauté.</span>
+                </div>
               </div>
-              <button type="button" class="campus-composer-trigger-btn" id="triggerComposerClick">
-                Partagez une question, un cours ou lancez un sondage avec vos camarades...
-              </button>
+              <form method="post" action="<?= $base ?>/zone/join" style="margin:0;">
+                <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                <button type="submit" style="background:#00685f; color:#ffffff; border:none; font-size:0.88rem; font-weight:700; padding:0.6rem 1.25rem; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 3px 10px rgba(0, 104, 95, 0.25);">
+                  <span class="material-symbols-outlined" style="font-size:18px;">add</span>
+                  <span>Rejoindre la zone</span>
+                </button>
+              </form>
             </div>
-
-            <div class="campus-composer-actions-bar">
-              <div class="campus-composer-tools">
-                <button type="button" class="campus-tool-btn" id="quickAddMedia" title="Ajouter une image ou média">
-                  <span class="material-symbols-outlined">image</span>
-                  <span>Image</span>
+          <?php else: ?>
+            <!-- 1. Compositeur In-Feed Interactif (3 types de posts) -->
+            <div class="campus-composer-box">
+              <div class="campus-composer-type-tabs">
+                <button type="button" class="campus-tab-type is-active" data-select-type="discussion">
+                  <span class="material-symbols-outlined">chat_bubble</span>
+                  <span>Discussion</span>
                 </button>
-                <button type="button" class="campus-tool-btn" id="quickAddFile" title="Joindre un PDF de cours">
-                  <span class="material-symbols-outlined">picture_as_pdf</span>
-                  <span>Document PDF</span>
+                <button type="button" class="campus-tab-type" data-select-type="annonce">
+                  <span class="material-symbols-outlined icon-amber">campaign</span>
+                  <span>Annonce</span>
                 </button>
-                <button type="button" class="campus-tool-btn" id="quickAddPoll" title="Créer un sondage interactif">
-                  <span class="material-symbols-outlined">poll</span>
+                <button type="button" class="campus-tab-type" data-select-type="sondage">
+                  <span class="material-symbols-outlined icon-tertiary">ballot</span>
                   <span>Sondage</span>
                 </button>
               </div>
-              <button type="button" class="campus-composer-submit-btn" onclick="document.getElementById('openCreatePostModal').click();">
-                <span>Publier</span>
-                <span class="material-symbols-outlined">send</span>
-              </button>
+
+              <div class="campus-composer-input-row">
+                <div class="campus-composer-avatar">
+                  <?= renderAvatar($_SESSION['user_prenom'] ?? '', $_SESSION['user_nom'] ?? '', $sessionAvatarUrl, 40, false) ?>
+                </div>
+                <button type="button" class="campus-composer-trigger-btn" id="triggerComposerClick">
+                  Partagez une question, un cours ou lancez un sondage avec vos camarades...
+                </button>
+              </div>
+
+              <div class="campus-composer-actions-bar">
+                <div class="campus-composer-tools">
+                  <button type="button" class="campus-tool-btn" id="quickAddMedia" title="Ajouter une image ou média">
+                    <span class="material-symbols-outlined">image</span>
+                    <span>Image</span>
+                  </button>
+                  <button type="button" class="campus-tool-btn" id="quickAddFile" title="Joindre un PDF de cours">
+                    <span class="material-symbols-outlined">picture_as_pdf</span>
+                    <span>Document PDF</span>
+                  </button>
+                  <button type="button" class="campus-tool-btn" id="quickAddPoll" title="Créer un sondage interactif">
+                    <span class="material-symbols-outlined">poll</span>
+                    <span>Sondage</span>
+                  </button>
+                </div>
+                <button type="button" class="campus-composer-submit-btn" onclick="document.getElementById('openCreatePostModal').click();">
+                  <span>Publier</span>
+                  <span class="material-symbols-outlined">send</span>
+                </button>
+              </div>
             </div>
-          </div>
+          <?php endif; ?>
 
           <!-- Conteneur des Résultats de Recherche en Direct -->
           <div id="searchResults" class="posts" hidden aria-live="polite"></div>
@@ -990,6 +1138,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             <?php endif; ?>
 
           </div>
+        <?php endif; ?>
         </section>
 
         <!-- ============================================================
@@ -1212,6 +1361,8 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
   </dialog>
 
   <?php include ROOT_PATH . '/resources/views/desktop/partials/report-modal.php'; ?>
+  <?php include ROOT_PATH . '/resources/views/desktop/partials/create-zone-modal.php'; ?>
+  <?php include ROOT_PATH . '/resources/views/desktop/partials/invite-zone-modal.php'; ?>
 
   <script src="<?= $asset ?>/js/desktop/stories.js?v=<?= time() ?>" defer></script>
   <script src="<?= $asset ?>/js/desktop/salon.js?v=<?= time() ?>"></script>

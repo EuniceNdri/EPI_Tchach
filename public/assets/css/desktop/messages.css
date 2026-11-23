@@ -936,22 +936,124 @@ body.epi-messages-page .epi-topbar {
 }
 
 /* ==============================================================
- * RIGHT COLLAPSIBLE DRAWER
+ * RIGHT COLLAPSIBLE DRAWER (WhatsApp Style Info & Members)
  * ============================================================== */
+[hidden],
+.epi-contact-drawer[hidden],
+.epi-group-members-drawer[hidden] {
+  display: none !important;
+}
+
 .epi-contact-drawer,
 .epi-group-members-drawer {
   position: absolute;
   top: 0;
   right: 0;
-  width: 320px;
+  width: 340px;
+  max-width: 100%;
   height: 100%;
   background: var(--msg-surface-card);
   border-left: 1px solid var(--msg-border);
-  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.08);
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.12);
   display: flex;
   flex-direction: column;
   z-index: 30;
-  animation: slideDrawer 0.25s ease-out;
+  animation: slideDrawer 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.epi-drawer-group-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--msg-surface-high);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.epi-drawer-description-box {
+  background: var(--msg-surface-low);
+  padding: 0.75rem 1rem;
+  border-radius: var(--msg-radius-md);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--msg-text-primary);
+  border: 1px solid var(--msg-border);
+}
+
+.epi-drawer-member-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--msg-radius-md);
+  transition: background 0.15s ease;
+  margin-bottom: 0.35rem;
+}
+
+.epi-drawer-member-item:hover {
+  background: var(--msg-surface-low);
+}
+
+.epi-drawer-member-item .epi-drawer-user-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.epi-drawer-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.epi-drawer-user-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.epi-drawer-user-name strong {
+  font-size: 0.85rem;
+  color: var(--msg-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.epi-drawer-you-pill {
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: var(--msg-primary);
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 8px;
+}
+
+.epi-drawer-chat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--msg-text-muted);
+  transition: all 0.15s ease;
+  text-decoration: none;
+  background: var(--msg-surface-high);
+  flex-shrink: 0;
+}
+
+.epi-drawer-chat-icon:hover {
+  background: var(--msg-primary);
+  color: #fff;
+  transform: scale(1.05);
 }
 
 @keyframes slideDrawer {

@@ -149,12 +149,12 @@ $roleLabels = [
         <!-- PRIVATE CONVERSATIONS SECTION -->
         <section class="epi-messages-panel-section" data-conversation-section="private">
           <div class="epi-messages-section-title">
-            <span>Amis & Camarades</span>
+            <span>Discussions privées & Binômes</span>
             <span class="epi-section-count"><?= count($friends) ?></span>
           </div>
           <?php if (!$friends): ?>
             <div class="epi-conv-empty-callout">
-              <p>Aucun ami pour le moment.</p>
+              <p>Aucune discussion privée pour le moment.</p>
               <a href="<?= htmlspecialchars($base) ?>/friends" class="epi-btn-link">+ Trouver des camarades</a>
             </div>
           <?php else: ?>
@@ -162,10 +162,6 @@ $roleLabels = [
               <?php foreach ($friends as $friend):
                 $friendId = (int)$friend['id'];
                 $friendName = trim($friend['prenom'] . ' ' . $friend['nom']);
-                $friendAvatar = !empty($friend['avatar_url'])
-                  ? url('public/' . ltrim((string)$friend['avatar_url'], '/'))
-                  : '';
-                $initials = mb_substr((string)$friend['prenom'], 0, 1) . mb_substr((string)$friend['nom'], 0, 1);
                 $conversationUrl = !empty($friend['conversation_id'])
                   ? $base . '/messages/' . (int)$friend['conversation_id']
                   : $base . '/messages?user=' . $friendId;
@@ -174,13 +170,16 @@ $roleLabels = [
                    data-conversation-item="private"
                    href="<?= htmlspecialchars($conversationUrl, ENT_QUOTES, 'UTF-8') ?>">
                   <div class="epi-conv-avatar">
-                    <span><?= htmlspecialchars($initials) ?></span>
-                    <?php if ($friendAvatar !== ''): ?><img src="<?= htmlspecialchars($friendAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy"><?php endif; ?>
-                    <span class="epi-online-dot" title="En ligne"></span>
+                    <?= renderAvatar((string)$friend['prenom'], (string)$friend['nom'], (string)($friend['avatar_url'] ?? null), 40, true) ?>
                   </div>
                   <div class="epi-conv-info">
                     <div class="epi-conv-top">
                       <strong class="epi-conv-name"><?= htmlspecialchars($friendName) ?></strong>
+                      <?php if (!empty($friend['binome_role'])): ?>
+                        <span class="epi-conv-badge-tag" style="background:<?= $friend['binome_role'] === 'mentor' ? '#0d9488' : '#0284c7' ?>; color:#fff; font-size:0.65rem; padding:1px 5px; border-radius:4px;">
+                          <?= $friend['binome_role'] === 'mentor' ? 'Mentor' : 'Mentoré' ?>
+                        </span>
+                      <?php endif; ?>
                       <span class="epi-conv-time"><?= !empty($friend['last_activity']) ? htmlspecialchars(date('H:i', strtotime((string)$friend['last_activity']))) : '' ?></span>
                     </div>
                     <p class="epi-conv-snippet"><?= !empty($friend['last_message']) ? htmlspecialchars(mb_strimwidth((string)$friend['last_message'], 0, 48, '…')) : 'Aucun message pour le moment' ?></p>
@@ -253,48 +252,107 @@ $roleLabels = [
       <?php if ($selectedGroup): ?>
         <!-- GROUP CHAT HEADER -->
         <header class="epi-chat-header">
-          <div class="epi-chat-header-left">
+          <div class="epi-chat-header-left" id="groupHeaderToggle" style="cursor:pointer;" title="Afficher les informations du groupe">
             <a class="epi-chat-back-btn" href="<?= htmlspecialchars($base) ?>/messages" aria-label="Retour aux discussions" title="Retour">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
             </a>
             <div class="epi-conv-avatar is-group">
-              <span>#</span>
+              <span class="material-symbols-outlined" style="font-size:22px; color:#fff;">groups</span>
             </div>
             <div class="epi-chat-contact-info">
               <h2 class="epi-chat-contact-name"><?= htmlspecialchars($selectedGroup['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-              <span class="epi-chat-contact-status">Groupe de filière · <?= count($groupMembers) ?> membre<?= count($groupMembers) > 1 ? 's' : '' ?></span>
+              <span class="epi-chat-contact-status">
+                Groupe officiel · <?= count($groupMembers) ?> participant<?= count($groupMembers) > 1 ? 's' : '' ?>
+                <span style="font-size:0.75rem; color:var(--msg-primary); margin-left:6px; font-weight:600;">(cliquer pour voir les infos)</span>
+              </span>
             </div>
           </div>
           <div class="epi-chat-header-actions">
-            <button type="button" class="epi-chat-tool-btn" id="groupMembersToggle" aria-label="Voir la liste des membres" title="Membres du groupe">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <button type="button" class="epi-chat-tool-btn" id="groupMembersToggle" aria-label="Voir les infos et membres du groupe" title="Infos du groupe">
+              <span class="material-symbols-outlined" style="font-size:20px;">info</span>
             </button>
           </div>
         </header>
 
-        <!-- GROUP MEMBERS DRAWER / MODAL -->
-        <div class="epi-group-members-drawer" id="groupMembersPanel" hidden>
+        <!-- GROUP INFO DRAWER (WhatsApp Style) -->
+        <aside class="epi-group-members-drawer" id="groupMembersPanel" hidden>
           <div class="epi-drawer-header">
-            <h3>Membres de la promotion</h3>
-            <button type="button" class="epi-drawer-close" id="closeGroupMembersBtn" aria-label="Fermer">✕</button>
+            <h3>Infos du groupe</h3>
+            <button type="button" class="epi-drawer-close" id="closeGroupMembersBtn" aria-label="Fermer les infos du groupe" title="Fermer [X]">✕</button>
           </div>
-          <ul class="epi-drawer-list">
-            <?php foreach ($groupMembers as $member):
-              $mName = trim((string)$member['prenom'] . ' ' . (string)$member['nom']);
-              $mInitial = mb_substr((string)$member['prenom'], 0, 1) . mb_substr((string)$member['nom'], 0, 1);
-            ?>
-              <li>
-                <a href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$member['id'] ?>" class="epi-drawer-user-link">
-                  <span class="epi-drawer-avatar"><?= htmlspecialchars($mInitial) ?></span>
-                  <div>
-                    <strong><?= htmlspecialchars($mName) ?></strong>
-                    <small><?= htmlspecialchars($roleLabels[$member['role']] ?? ucfirst((string)$member['role'])) ?></small>
-                  </div>
-                </a>
-              </li>
-            <?php endforeach; ?>
-          </ul>
-        </div>
+          <div class="epi-drawer-body">
+            <!-- 1. En-tête / Profil du groupe -->
+            <div class="epi-drawer-profile-card">
+              <div class="epi-drawer-group-icon">
+                <span class="material-symbols-outlined" style="font-size:38px; color:var(--msg-primary);">groups</span>
+              </div>
+              <h4><?= htmlspecialchars($selectedGroup['name'], ENT_QUOTES, 'UTF-8') ?></h4>
+              <span class="epi-drawer-badge">Groupe officiel · <?= count($groupMembers) ?> participants</span>
+            </div>
+
+            <!-- 2. Description du groupe -->
+            <div class="epi-drawer-section">
+              <h5>Description du groupe</h5>
+              <div class="epi-drawer-description-box">
+                <?= nl2br(htmlspecialchars(!empty($selectedGroup['description']) ? (string)$selectedGroup['description'] : "Espace d'échange et d'entraide officiel pour les étudiants de la promotion " . (string)$selectedGroup['name'] . " de l'EPI.")) ?>
+              </div>
+            </div>
+
+            <!-- 3. Liste des participants -->
+            <div class="epi-drawer-section">
+              <div class="epi-drawer-section-header" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.75rem;">
+                <h5><?= count($groupMembers) ?> participants</h5>
+                <span class="epi-drawer-count-badge" style="background:var(--msg-surface-high); color:var(--msg-primary); font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:10px;"><?= count($groupMembers) ?></span>
+              </div>
+              <ul class="epi-drawer-list" style="list-style:none; padding:0; margin:0;">
+                <?php foreach ($groupMembers as $member):
+                  $mName = trim((string)$member['prenom'] . ' ' . (string)$member['nom']);
+                  $isMe = (int)$member['id'] === $currentUserId;
+                  $roleZone = (string)($member['role_dans_zone'] ?? 'membre');
+                ?>
+                  <li class="epi-drawer-member-item">
+                    <a href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$member['id'] ?>" class="epi-drawer-user-link">
+                      <?= renderAvatar((string)$member['prenom'], (string)$member['nom'], (string)($member['avatar_url'] ?? null), 36) ?>
+                      <div class="epi-drawer-user-info">
+                        <div class="epi-drawer-user-name">
+                          <strong><?= htmlspecialchars($mName) ?></strong>
+                          <?php if ($isMe): ?>
+                            <span class="epi-drawer-you-pill">Vous</span>
+                          <?php endif; ?>
+                        </div>
+                        <div class="epi-drawer-user-sub">
+                          <?php if ($roleZone === 'admin_zone'): ?>
+                            <span class="epi-role-tag admin" style="background:rgba(239,68,68,0.1); color:#dc2626; font-size:0.7rem; font-weight:700; padding:1px 6px; border-radius:4px;">Admin du groupe</span>
+                          <?php elseif ($roleZone === 'delegue_general'): ?>
+                            <span class="epi-role-tag delegue" style="background:rgba(13,148,136,0.1); color:#0d9488; font-size:0.7rem; font-weight:700; padding:1px 6px; border-radius:4px;">Délégué Général</span>
+                          <?php elseif ($roleZone === 'delegue_de_classe'): ?>
+                            <span class="epi-role-tag delegue" style="background:rgba(2,132,199,0.1); color:#0284c7; font-size:0.7rem; font-weight:700; padding:1px 6px; border-radius:4px;">Délégué</span>
+                          <?php else: ?>
+                            <span class="epi-role-tag member" style="color:var(--msg-text-muted); font-size:0.75rem;"><?= htmlspecialchars($roleLabels[$member['role']] ?? ucfirst((string)$member['role'])) ?></span>
+                          <?php endif; ?>
+                        </div>
+                      </div>
+                    </a>
+                    <?php if (!$isMe): ?>
+                      <a href="<?= htmlspecialchars($base) ?>/messages?user=<?= (int)$member['id'] ?>" class="epi-drawer-chat-icon" title="Écrire en privé" aria-label="Message privé à <?= htmlspecialchars($mName) ?>">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-.9 1.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>
+                      </a>
+                    <?php endif; ?>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </div>
+
+            <!-- 4. Actions -->
+            <div class="epi-drawer-section">
+              <h5>Actions du groupe</h5>
+              <a href="<?= htmlspecialchars($base) ?>/salon" class="epi-drawer-action-row">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Accéder au salon public de la filière</span>
+              </a>
+            </div>
+          </div>
+        </aside>
 
         <!-- GROUP MESSAGES HISTORY -->
         <div class="epi-message-history" id="messageHistory" aria-live="polite">
@@ -352,25 +410,29 @@ $roleLabels = [
       ?>
         <!-- PRIVATE CHAT HEADER -->
         <header class="epi-chat-header">
-          <div class="epi-chat-header-left">
+          <div class="epi-chat-header-left" id="contactHeaderToggle" style="cursor:pointer;" title="Afficher les informations de la discussion">
             <a class="epi-chat-back-btn" href="<?= htmlspecialchars($base) ?>/messages" aria-label="Retour aux discussions" title="Retour">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
             </a>
-            <a class="epi-conv-avatar" href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$selectedFriend['id'] ?>">
-              <span><?= htmlspecialchars($friendInitials) ?></span>
-              <?php if ($selectedAvatar !== ''): ?><img src="<?= htmlspecialchars($selectedAvatar, ENT_QUOTES, 'UTF-8') ?>" alt=""><?php endif; ?>
-              <span class="epi-online-dot"></span>
-            </a>
+            <div class="epi-conv-avatar">
+              <?= renderAvatar((string)$selectedFriend['prenom'], (string)$selectedFriend['nom'], (string)($selectedFriend['avatar_url'] ?? null), 42, true) ?>
+            </div>
             <div class="epi-chat-contact-info">
               <h2 class="epi-chat-contact-name">
-                <a href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$selectedFriend['id'] ?>"><?= htmlspecialchars($friendName) ?></a>
+                <?= htmlspecialchars($friendName) ?>
               </h2>
-              <span class="epi-chat-contact-status"><span class="epi-status-green">● En ligne</span> • <?= htmlspecialchars($friendRole) ?></span>
+              <span class="epi-chat-contact-status">
+                <span class="epi-status-green">● En ligne</span> • <?= htmlspecialchars($friendRole) ?>
+                <?php if (!empty($selectedFriend['binome_role'])): ?>
+                  • <strong style="color:var(--msg-primary);"><?= $selectedFriend['binome_role'] === 'mentor' ? '🎓 Mentor' : '🌱 Mentoré' ?></strong>
+                <?php endif; ?>
+                <span style="font-size:0.75rem; color:var(--msg-primary); margin-left:6px; font-weight:600;">(cliquer pour voir les infos)</span>
+              </span>
             </div>
           </div>
           <div class="epi-chat-header-actions">
-            <button type="button" class="epi-chat-tool-btn" id="toggleContactInfoBtn" aria-label="Détails du camarade" title="Informations & Fichiers">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <button type="button" class="epi-chat-tool-btn" id="toggleContactInfoBtn" aria-label="Détails du contact" title="Infos de la discussion">
+              <span class="material-symbols-outlined" style="font-size:20px;">info</span>
             </button>
           </div>
         </header>
@@ -512,22 +574,35 @@ $roleLabels = [
           </div>
         </form>
 
-        <!-- RIGHT COLLAPSIBLE DRAWER: CONTACT INFO & SHARED MEDIA -->
+        <!-- RIGHT COLLAPSIBLE DRAWER: CONTACT INFO & ACTIONS (WhatsApp Style) -->
         <aside class="epi-contact-drawer" id="contactInfoDrawer" hidden>
           <div class="epi-drawer-header">
-            <h3>Détails du camarade</h3>
-            <button type="button" class="epi-drawer-close" id="closeContactDrawerBtn" aria-label="Fermer">✕</button>
+            <h3>Infos du contact</h3>
+            <button type="button" class="epi-drawer-close" id="closeContactDrawerBtn" aria-label="Fermer les infos du contact" title="Fermer [X]">✕</button>
           </div>
           <div class="epi-drawer-body">
             <div class="epi-drawer-profile-card">
-              <div class="epi-drawer-avatar-lg">
-                <span><?= htmlspecialchars($friendInitials) ?></span>
-                <?php if ($selectedAvatar !== ''): ?><img src="<?= htmlspecialchars($selectedAvatar, ENT_QUOTES, 'UTF-8') ?>" alt=""><?php endif; ?>
+              <div style="margin-bottom:0.75rem;">
+                <?= renderAvatar((string)$selectedFriend['prenom'], (string)$selectedFriend['nom'], (string)($selectedFriend['avatar_url'] ?? null), 76) ?>
               </div>
               <h4><?= htmlspecialchars($friendName) ?></h4>
               <span class="epi-drawer-badge"><?= htmlspecialchars($friendRole) ?></span>
+              <?php if (!empty($selectedFriend['filiere'])): ?>
+                <p style="margin:4px 0 10px; font-size:0.82rem; color:var(--msg-text-muted);"><?= htmlspecialchars((string)$selectedFriend['filiere']) ?></p>
+              <?php endif; ?>
               <a href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$selectedFriend['id'] ?>" class="epi-drawer-link-btn">Voir le profil complet</a>
             </div>
+
+            <!-- Statut Relation / Binômage -->
+            <?php if (!empty($selectedFriend['is_binome'])): ?>
+              <div class="epi-drawer-section">
+                <h5>Relation Académique</h5>
+                <div class="epi-drawer-description-box" style="border-left:3px solid var(--msg-primary);">
+                  <strong><?= $selectedFriend['binome_role'] === 'mentor' ? '🎓 Votre Mentor académique' : '🌱 Votre Mentoré académique' ?></strong>
+                  <p style="margin:4px 0 0; font-size:0.8rem; color:var(--msg-text-muted);">Vous êtes en binôme officiel. Vous pouvez échanger librement à tout moment.</p>
+                </div>
+              </div>
+            <?php endif; ?>
 
             <div class="epi-drawer-section">
               <h5>Statut universitaire</h5>
@@ -543,16 +618,30 @@ $roleLabels = [
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                 <span>Voir ses amis & réseau</span>
               </a>
-              <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" onsubmit="return confirm('Retirer ce camarade de votre liste d\'amis ?')">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="target_user_id" value="<?= (int)$selectedFriend['id'] ?>">
-                <input type="hidden" name="action" value="remove">
-                <input type="hidden" name="return_url" value="messages">
-                <button type="submit" class="epi-drawer-danger-row">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>
-                  <span>Retirer des amis</span>
-                </button>
-              </form>
+
+              <?php if (!empty($selectedFriend['is_friend'])): ?>
+                <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" onsubmit="return confirm('Retirer ce camarade de votre liste d\'amis ?')">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                  <input type="hidden" name="target_user_id" value="<?= (int)$selectedFriend['id'] ?>">
+                  <input type="hidden" name="action" value="remove">
+                  <input type="hidden" name="return_url" value="messages">
+                  <button type="submit" class="epi-drawer-danger-row">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>
+                    <span>Retirer des amis</span>
+                  </button>
+                </form>
+              <?php else: ?>
+                <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                  <input type="hidden" name="user_id" value="<?= (int)$selectedFriend['id'] ?>">
+                  <input type="hidden" name="action" value="request">
+                  <input type="hidden" name="return_url" value="messages?user=<?= (int)$selectedFriend['id'] ?>">
+                  <button type="submit" class="epi-drawer-action-row" style="background:none; border:none; width:100%; cursor:pointer;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m-3-3h6"/></svg>
+                    <span>Ajouter en ami</span>
+                  </button>
+                </form>
+              <?php endif; ?>
             </div>
           </div>
         </aside>
@@ -596,30 +685,80 @@ $roleLabels = [
     }
 
     // Toggle Contact Info Drawer
+    const contactHeaderToggle = document.getElementById('contactHeaderToggle');
     const toggleContactInfoBtn = document.getElementById('toggleContactInfoBtn');
     const contactInfoDrawer = document.getElementById('contactInfoDrawer');
     const closeContactDrawerBtn = document.getElementById('closeContactDrawerBtn');
-    if (toggleContactInfoBtn && contactInfoDrawer) {
-      toggleContactInfoBtn.addEventListener('click', () => {
-        contactInfoDrawer.hidden = !contactInfoDrawer.hidden;
-      });
-      closeContactDrawerBtn?.addEventListener('click', () => {
-        contactInfoDrawer.hidden = true;
-      });
-    }
 
-    // Toggle Group Members Drawer
+    const toggleContactDrawer = () => {
+      if (!contactInfoDrawer) return;
+      const isHidden = contactInfoDrawer.hasAttribute('hidden') || contactInfoDrawer.hidden;
+      if (isHidden) {
+        contactInfoDrawer.removeAttribute('hidden');
+        contactInfoDrawer.hidden = false;
+        contactInfoDrawer.classList.add('is-open');
+      } else {
+        contactInfoDrawer.setAttribute('hidden', '');
+        contactInfoDrawer.hidden = true;
+        contactInfoDrawer.classList.remove('is-open');
+      }
+    };
+
+    contactHeaderToggle?.addEventListener('click', toggleContactDrawer);
+    toggleContactInfoBtn?.addEventListener('click', toggleContactDrawer);
+    closeContactDrawerBtn?.addEventListener('click', () => {
+      if (contactInfoDrawer) {
+        contactInfoDrawer.setAttribute('hidden', '');
+        contactInfoDrawer.hidden = true;
+        contactInfoDrawer.classList.remove('is-open');
+      }
+    });
+
+    // Toggle Group Members Drawer (WhatsApp Style)
+    const groupHeaderToggle = document.getElementById('groupHeaderToggle');
     const groupMembersToggle = document.getElementById('groupMembersToggle');
     const groupMembersPanel = document.getElementById('groupMembersPanel');
     const closeGroupMembersBtn = document.getElementById('closeGroupMembersBtn');
-    if (groupMembersToggle && groupMembersPanel) {
-      groupMembersToggle.addEventListener('click', () => {
-        groupMembersPanel.hidden = !groupMembersPanel.hidden;
-      });
-      closeGroupMembersBtn?.addEventListener('click', () => {
+
+    const toggleGroupDrawer = () => {
+      if (!groupMembersPanel) return;
+      const isHidden = groupMembersPanel.hasAttribute('hidden') || groupMembersPanel.hidden;
+      if (isHidden) {
+        groupMembersPanel.removeAttribute('hidden');
+        groupMembersPanel.hidden = false;
+        groupMembersPanel.classList.add('is-open');
+      } else {
+        groupMembersPanel.setAttribute('hidden', '');
         groupMembersPanel.hidden = true;
-      });
-    }
+        groupMembersPanel.classList.remove('is-open');
+      }
+    };
+
+    groupHeaderToggle?.addEventListener('click', toggleGroupDrawer);
+    groupMembersToggle?.addEventListener('click', toggleGroupDrawer);
+    closeGroupMembersBtn?.addEventListener('click', () => {
+      if (groupMembersPanel) {
+        groupMembersPanel.setAttribute('hidden', '');
+        groupMembersPanel.hidden = true;
+        groupMembersPanel.classList.remove('is-open');
+      }
+    });
+
+    // Fermeture avec la touche Échap
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (groupMembersPanel && !groupMembersPanel.hidden) {
+          groupMembersPanel.setAttribute('hidden', '');
+          groupMembersPanel.hidden = true;
+          groupMembersPanel.classList.remove('is-open');
+        }
+        if (contactInfoDrawer && !contactInfoDrawer.hidden) {
+          contactInfoDrawer.setAttribute('hidden', '');
+          contactInfoDrawer.hidden = true;
+          contactInfoDrawer.classList.remove('is-open');
+        }
+      }
+    });
 
     // Search filter for sidebar
     const conversationSearch = document.getElementById('conversationSearch');

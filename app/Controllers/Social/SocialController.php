@@ -83,19 +83,55 @@ class SocialController
             }
             if ($selectedFriend !== null) {
                 $messages = $this->social->getMessages($userId, (int)$selectedId);
+            } elseif ($this->social->canChat($userId, (int)$selectedId)) {
+                // Binôme ou ami autorisé n'ayant pas encore d'échange
+                $stmt = $this->pdo->prepare(
+                    "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url, f.nom AS filiere
+                     FROM utilisateurs u
+                     LEFT JOIN filieres f ON f.id = u.filiere_id
+                     WHERE u.id = ? AND u.est_actif = 1 LIMIT 1"
+                );
+                $stmt->execute([(int)$selectedId]);
+                $otherUser = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($otherUser) {
+                    $convId = $this->social->getOrCreateConversation($userId, (int)$selectedId);
+                    $selectedFriend = [
+                        'id' => (int)$otherUser['id'],
+                        'prenom' => (string)$otherUser['prenom'],
+                        'nom' => (string)$otherUser['nom'],
+                        'role' => (string)$otherUser['role'],
+                        'avatar_url' => $otherUser['avatar_url'],
+                        'filiere' => (string)($otherUser['filiere'] ?? ''),
+                        'conversation_id' => $convId,
+                        'unread_count' => 0,
+                        'last_message' => null,
+                        'last_message_date' => null,
+                        'is_friend' => (int)$this->social->areFriends($userId, (int)$selectedId),
+                        'is_binome' => (int)$this->social->areBinomes($userId, (int)$selectedId),
+                        'binome_role' => null,
+                    ];
+                    $messages = $this->social->getMessages($userId, (int)$selectedId);
+                } else {
+                    $_SESSION['flash_error'] = 'Utilisateur introuvable.';
+                }
             } else {
-                $_SESSION['flash_error'] = 'Vous pouvez discuter uniquement avec vos amis.';
+                $_SESSION['flash_error'] = 'Vous pouvez discuter uniquement avec vos amis ou votre binôme.';
             }
         } elseif ($selectedId === false) {
             $_SESSION['flash_error'] = 'Conversation invalide.';
         }
         $friends = $this->social->getInbox($userId);
         if ($selectedFriend !== null) {
+            $foundInInbox = false;
             foreach ($friends as $friend) {
                 if ((int)$friend['id'] === (int)$selectedFriend['id']) {
                     $selectedFriend = $friend;
+                    $foundInInbox = true;
                     break;
                 }
+            }
+            if (!$foundInInbox) {
+                array_unshift($friends, $selectedFriend);
             }
         }
         $groups = $this->filiereGroups->getAccessibleGroups($userId);

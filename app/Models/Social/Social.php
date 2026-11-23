@@ -168,6 +168,37 @@ class Social
     }
 
     /**
+     * Vérifie si deux utilisateurs sont dans une relation de binômage active/acceptée.
+     */
+    public function areBinomes(int $firstUserId, int $secondUserId): bool
+    {
+        try {
+            $statement = $this->pdo->prepare(
+                "SELECT 1 FROM binomages
+                 WHERE ((mentor_id = ? AND mentore_id = ?) OR (mentor_id = ? AND mentore_id = ?))
+                   AND statut = 'accepte'
+                 LIMIT 1"
+            );
+            $statement->execute([$firstUserId, $secondUserId, $secondUserId, $firstUserId]);
+            return (bool)$statement->fetchColumn();
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Règle d'autorisation de discussion 1-1 :
+     * PEUT_CHAT_1_1(A, B) = existe ami(A,B) statut=accepte OU existe binomage(A,B) statut=accepte
+     */
+    public function canChat(int $firstUserId, int $secondUserId): bool
+    {
+        if ($firstUserId <= 0 || $secondUserId <= 0 || $firstUserId === $secondUserId) {
+            return false;
+        }
+        return $this->areFriends($firstUserId, $secondUserId) || $this->areBinomes($firstUserId, $secondUserId);
+    }
+
+    /**
      * Récupère la liste des amis d'un utilisateur.
      */
     public function getFriends(int $userId): array
@@ -302,7 +333,8 @@ class Social
     }
 
     /**
-     * Boîte de réception des amis avec le dernier message et le compteur non lus.
+     * Boîte de réception des contacts autorisés (amis, binômes ou conversations existantes)
+     * avec le dernier message et le compteur de non lus.
      */
     public function getInbox(int $userId): array
     {
@@ -312,15 +344,40 @@ class Social
                         c.id AS conversation_id,
                         (SELECT mp.contenu FROM messages_prives mp WHERE mp.conversation_id = c.id ORDER BY mp.date_creation DESC, mp.id DESC LIMIT 1) AS last_message,
                         (SELECT mp.date_creation FROM messages_prives mp WHERE mp.conversation_id = c.id ORDER BY mp.date_creation DESC, mp.id DESC LIMIT 1) AS last_message_date,
-                        (SELECT COUNT(*) FROM messages_prives mp WHERE mp.conversation_id = c.id AND mp.expediteur_id = u.id AND mp.lu = 0) AS unread_count
-                 FROM amis a
-                 JOIN utilisateurs u ON (u.id = CASE WHEN a.utilisateur_id = :u1 THEN a.ami_id ELSE a.utilisateur_id END)
+                        (SELECT COUNT(*) FROM messages_prives mp WHERE mp.conversation_id = c.id AND mp.expediteur_id = u.id AND mp.lu = 0) AS unread_count,
+                        CASE 
+                            WHEN EXISTS (SELECT 1 FROM amis a WHERE ((a.utilisateur_id = :u1 AND a.ami_id = u.id) OR (a.utilisateur_id = u.id AND a.ami_id = :u2)) AND a.statut = 'accepte') THEN 1 
+                            ELSE 0 
+                        END AS is_friend,
+                        CASE 
+                            WHEN EXISTS (SELECT 1 FROM binomages b WHERE ((b.mentor_id = :u3 AND b.mentore_id = u.id) OR (b.mentor_id = u.id AND b.mentore_id = :u4)) AND b.statut = 'accepte') THEN 1 
+                            ELSE 0 
+                        END AS is_binome,
+                        (SELECT CASE 
+                            WHEN b.mentor_id = u.id THEN 'mentor'
+                            WHEN b.mentore_id = u.id THEN 'mentore'
+                            ELSE NULL 
+                         END 
+                         FROM binomages b 
+                         WHERE ((b.mentor_id = :u5 AND b.mentore_id = u.id) OR (b.mentor_id = u.id AND b.mentore_id = :u6)) 
+                           AND b.statut = 'accepte' 
+                         LIMIT 1) AS binome_role
+                 FROM utilisateurs u
                  LEFT JOIN filieres f ON f.id = u.filiere_id
-                 LEFT JOIN conversations c ON (c.user1_id = :u2 AND c.user2_id = u.id) OR (c.user1_id = u.id AND c.user2_id = :u3)
-                 WHERE (a.utilisateur_id = :u4 OR a.ami_id = :u5)
-                   AND a.statut = 'accepte'
+                 LEFT JOIN conversations c ON (c.user1_id = :u7 AND c.user2_id = u.id) OR (c.user1_id = u.id AND c.user2_id = :u8)
+                 WHERE u.id <> :u9
                    AND u.est_actif = 1
-                 ORDER BY COALESCE(last_message_date, a.date_reponse) DESC, u.prenom ASC, u.nom ASC"
+                   AND (
+                        -- Est un ami accepté
+                        EXISTS (SELECT 1 FROM amis a WHERE ((a.utilisateur_id = :u10 AND a.ami_id = u.id) OR (a.utilisateur_id = u.id AND a.ami_id = :u11)) AND a.statut = 'accepte')
+                        OR
+                        -- Est un binôme accepté
+                        EXISTS (SELECT 1 FROM binomages b WHERE ((b.mentor_id = :u12 AND b.mentore_id = u.id) OR (b.mentor_id = u.id AND b.mentore_id = :u13)) AND b.statut = 'accepte')
+                        OR
+                        -- A déjà une conversation avec des messages
+                        EXISTS (SELECT 1 FROM messages_prives mp WHERE mp.conversation_id = c.id)
+                   )
+                 ORDER BY COALESCE(last_message_date, '2000-01-01 00:00:00') DESC, u.prenom ASC, u.nom ASC"
             );
             $statement->execute([
                 'u1' => $userId,
@@ -328,6 +385,14 @@ class Social
                 'u3' => $userId,
                 'u4' => $userId,
                 'u5' => $userId,
+                'u6' => $userId,
+                'u7' => $userId,
+                'u8' => $userId,
+                'u9' => $userId,
+                'u10' => $userId,
+                'u11' => $userId,
+                'u12' => $userId,
+                'u13' => $userId,
             ]);
             return $statement->fetchAll(PDO::FETCH_ASSOC);
         } catch (Throwable $e) {
@@ -336,12 +401,12 @@ class Social
     }
 
     /**
-     * Récupère les messages d'une conversation privée entre deux amis.
+     * Récupère les messages d'une conversation privée entre deux utilisateurs autorisés (amis ou binômes).
      */
     public function getMessages(int $userId, int $friendId, int $limit = 100): array
     {
         try {
-            if (!$this->areFriends($userId, $friendId)) {
+            if (!$this->canChat($userId, $friendId)) {
                 return [];
             }
 
@@ -414,8 +479,8 @@ class Social
         if ($content === '' && $validatedFiles === []) {
             throw new InvalidArgumentException('Écrivez un message ou ajoutez au moins une pièce jointe.');
         }
-        if (!$this->areFriends($senderId, $recipientId)) {
-            throw new DomainException('Vous devez être amis pour envoyer un message privé.');
+        if (!$this->canChat($senderId, $recipientId)) {
+            throw new DomainException('Vous devez être amis ou binômes pour envoyer un message privé.');
         }
 
         $uploadDirectory = ROOT_PATH . '/public/uploads/private-messages';

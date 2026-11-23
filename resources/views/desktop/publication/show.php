@@ -1,4 +1,9 @@
 <?php
+if (!defined('ROOT_PATH')) {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * @var string|null $pageBase
  * @var string|null $pageAsset
@@ -42,7 +47,7 @@ $roleLabels = [
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title><?= htmlspecialchars((string)$publication['titre']) ?> · EPI Tchach</title>
+  <title><?= htmlspecialchars((string)($publication['titre'] ?? 'Publication'), ENT_QUOTES, 'UTF-8') ?> · EPI Tchach</title>
   <link rel="icon" type="image/svg+xml" href="<?= htmlspecialchars($asset) ?>/images/logo_epi.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

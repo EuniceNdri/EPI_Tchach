@@ -170,6 +170,28 @@ class SalonController {
         $storyCsrfToken = $_SESSION['story_csrf'];
         $storyGroups = (new Story($this->pdo))->getVisibleStories($userId);
         $unreadCount = (new Notification($this->pdo))->countUnread($userId);
+        $userPendingInvitations = $this->salonModel->getUserZoneInvitations($userId);
+        $isZoneMember = $selectedZone !== null ? $this->salonModel->isZoneMember($userId, (int)$selectedZone['id']) : true;
+        $zoneUserRole = $selectedZone !== null ? $this->salonModel->getZoneRole($userId, (int)$selectedZone['id']) : null;
+        $invitableUsers = [];
+        if ($selectedZone !== null && ($zoneUserRole === 'admin_zone' || in_array($userRole, ['administrateur', 'admin'], true))) {
+            try {
+                $invUsersStmt = $this->pdo->prepare("
+                    SELECT u.id, u.prenom, u.nom, u.email, u.role, u.photo_profil
+                    FROM utilisateurs u
+                    WHERE u.id != ? AND u.est_actif = 1
+                      AND u.id NOT IN (
+                          SELECT utilisateur_id FROM appartenance_zones WHERE zone_id = ?
+                      )
+                    ORDER BY u.prenom ASC, u.nom ASC
+                    LIMIT 200
+                ");
+                $invUsersStmt->execute([$userId, (int)$selectedZone['id']]);
+                $invitableUsers = $invUsersStmt->fetchAll(PDO::FETCH_ASSOC);
+            } catch (Throwable $t) {
+                $invitableUsers = [];
+            }
+        }
         $flashSuccess = $_SESSION['flash_success'] ?? '';
         $flashError = $_SESSION['flash_error'] ?? '';
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
@@ -313,18 +335,40 @@ class SalonController {
     }
 
     /**
-     * Création d'une nouvelle Zone / Filière
+     * Création d'une nouvelle Zone (Publique ou Privée)
+     * Accessible à tout utilisateur connecté
      */
     public function createZone(): void {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            header('Location: ' . url('login'));
+            exit;
+        }
+
         $nom = trim($_POST['nom'] ?? '');
-        $typeZone = trim($_POST['type_zone'] ?? 'filiere');
         $description = trim($_POST['description'] ?? '');
-        $createurId = (int)($_SESSION['user_id'] ?? 1);
+        $visibilite = trim($_POST['visibilite'] ?? 'public');
+        if (!in_array($visibilite, ['public', 'prive'], true)) {
+            $visibilite = 'public';
+        }
+        $typeZone = trim($_POST['type_zone'] ?? 'libre');
+        if (!in_array($typeZone, ['generale', 'filiere', 'professeurs', 'delegation', 'libre'], true)) {
+            $typeZone = 'libre';
+        }
+
+        $categoriesRaw = trim($_POST['categories'] ?? '');
+        $initialCategories = [];
+        if ($categoriesRaw !== '') {
+            $initialCategories = array_filter(array_map('trim', explode(',', $categoriesRaw)));
+        }
 
         if (!empty($nom)) {
-            $newId = $this->salonModel->createZone($nom, $typeZone, $description, $createurId);
+            $newId = $this->salonModel->createZone($nom, $typeZone, $description, $userId, $visibilite, $initialCategories);
             if ($newId) {
-                $_SESSION['flash_success'] = "La zone \"{$nom}\" a été créée avec succès.";
+                $typeLabel = ($visibilite === 'prive') ? 'privée' : 'publique';
+                $_SESSION['flash_success'] = "La zone {$typeLabel} « {$nom} » a été créée avec succès. Vous en êtes l'administrateur.";
+                header('Location: ' . url("salon?zone={$newId}"));
+                exit;
             } else {
                 $_SESSION['flash_error'] = "Erreur lors de la création de la zone.";
             }
@@ -332,7 +376,126 @@ class SalonController {
             $_SESSION['flash_error'] = "Le nom de la zone est obligatoire.";
         }
 
-        header('Location: ' . url('salons'));
+        header('Location: ' . url('salon'));
+        exit;
+    }
+
+    /**
+     * Rejoindre une zone publique
+     */
+    public function joinZone(): void {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            header('Location: ' . url('login'));
+            exit;
+        }
+
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $res = $this->salonModel->joinZone($userId, $zoneId);
+
+        if ($res['success']) {
+            $_SESSION['flash_success'] = $res['message'];
+        } else {
+            $_SESSION['flash_error'] = $res['message'];
+        }
+
+        header('Location: ' . url($zoneId > 0 ? "salon?zone={$zoneId}" : 'salon'));
+        exit;
+    }
+
+    /**
+     * Quitter une zone
+     */
+    public function leaveZone(): void {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            header('Location: ' . url('login'));
+            exit;
+        }
+
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $res = $this->salonModel->leaveZone($userId, $zoneId);
+
+        if ($res['success']) {
+            $_SESSION['flash_success'] = $res['message'];
+            header('Location: ' . url('salon'));
+            exit;
+        } else {
+            $_SESSION['flash_error'] = $res['message'];
+            header('Location: ' . url("salon?zone={$zoneId}"));
+            exit;
+        }
+    }
+
+    /**
+     * Inviter un utilisateur dans une zone privée
+     */
+    public function inviteToZone(): void {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            header('Location: ' . url('login'));
+            exit;
+        }
+
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $invitedUserId = (int)($_POST['invited_user_id'] ?? 0);
+
+        if ($invitedUserId <= 0 && !empty($_POST['user_identifier'])) {
+            $identifier = trim((string)$_POST['user_identifier']);
+            try {
+                $findStmt = $this->pdo->prepare("
+                    SELECT id FROM utilisateurs 
+                    WHERE (email = :id OR matricule = :id OR CONCAT(prenom, ' ', nom) = :id) 
+                      AND est_actif = 1 
+                    LIMIT 1
+                ");
+                $findStmt->execute(['id' => $identifier]);
+                $foundId = $findStmt->fetchColumn();
+                if ($foundId) {
+                    $invitedUserId = (int)$foundId;
+                }
+            } catch (Throwable $t) {
+                // Ignore
+            }
+        }
+
+        $res = $this->salonModel->inviteToZone($userId, $zoneId, $invitedUserId);
+        if ($res['success']) {
+            $_SESSION['flash_success'] = $res['message'];
+        } else {
+            $_SESSION['flash_error'] = $res['message'];
+        }
+
+        header('Location: ' . url("salon?zone={$zoneId}"));
+        exit;
+    }
+
+    /**
+     * Répondre à une invitation de zone
+     */
+    public function respondInvitation(): void {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            header('Location: ' . url('login'));
+            exit;
+        }
+
+        $invitationId = (int)($_POST['invitation_id'] ?? 0);
+        $decision = trim((string)($_POST['decision'] ?? ''));
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+
+        $res = $this->salonModel->respondToZoneInvitation($userId, $invitationId, $decision);
+        if ($res['success']) {
+            $_SESSION['flash_success'] = $res['message'];
+        } else {
+            $_SESSION['flash_error'] = $res['message'];
+        }
+
+        if ($decision === 'acceptee' && $zoneId > 0) {
+            header('Location: ' . url("salon?zone={$zoneId}"));
+        } else {
+            header('Location: ' . url('salon'));
+        }
         exit;
     }
 
