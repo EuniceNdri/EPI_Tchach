@@ -445,19 +445,49 @@ if (!function_exists('isMobileDevice')) {
 
 if (!function_exists('getViewPath')) {
     /**
-     * Résout automatiquement le chemin de la vue (smartphone en priorité si mobile, avec repli desktop).
+     * Résout automatiquement le chemin de la vue (smartphone en priorité si mobile, avec repli desktop et alias transparents).
      */
     function getViewPath(string $subpath): string
     {
         $cleanPath = ltrim($subpath, '/');
         $device = isMobileDevice() ? 'smartphone' : 'desktop';
-        
-        $candidate = ROOT_PATH . '/resources/views/' . $device . '/' . $cleanPath;
-        if (file_exists($candidate)) {
-            return $candidate;
+
+        // Table des alias canoniques pour supporter indifféremment les deux dénominations
+        $aliases = [
+            'salon/index.php' => ['salon/index.php', 'salon/salon_generale.php'],
+            'salon/salon_generale.php' => ['salon/salon_generale.php', 'salon/index.php'],
+            'salon/show.php' => ['salon/show.php', 'publication/show.php'],
+            'publication/show.php' => ['publication/show.php', 'salon/show.php'],
+            'profil/index.php' => ['profil/index.php', 'profile/index.php'],
+            'profile/index.php' => ['profile/index.php', 'profil/index.php'],
+            'profil/edit.php' => ['profil/edit.php', 'profile/edit.php', 'profil/index.php', 'profile/index.php'],
+            'profile/edit.php' => ['profile/edit.php', 'profil/edit.php', 'profile/index.php', 'profil/index.php'],
+            'amis/index.php' => ['amis/index.php', 'friends/index.php'],
+            'friends/index.php' => ['friends/index.php', 'amis/index.php'],
+            'binomes/index.php' => ['binomes/index.php', 'binomages/index.php'],
+            'binomages/index.php' => ['binomages/index.php', 'binomes/index.php'],
+        ];
+
+        $candidates = $aliases[$cleanPath] ?? [$cleanPath];
+
+        // 1. Essayer sur l'appareil cible (smartphone si mobile, sinon desktop)
+        foreach ($candidates as $cand) {
+            $path = ROOT_PATH . '/resources/views/' . $device . '/' . $cand;
+            if (file_exists($path)) {
+                return $path;
+            }
         }
 
-        // Repli automatique sur la vue desktop si la vue smartphone dédiée n'existe pas encore
+        // 2. Repli automatique sur desktop si smartphone n'a pas encore ce fichier
+        if ($device !== 'desktop') {
+            foreach ($candidates as $cand) {
+                $path = ROOT_PATH . '/resources/views/desktop/' . $cand;
+                if (file_exists($path)) {
+                    return $path;
+                }
+            }
+        }
+
         return ROOT_PATH . '/resources/views/desktop/' . $cleanPath;
     }
 }

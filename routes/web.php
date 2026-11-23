@@ -46,6 +46,7 @@ $routes = [
     'profile/update' => ['controller' => 'ProfileController', 'method' => 'update'],
     'profile/edit' => ['controller' => 'ProfileController', 'method' => 'index'],
     'profil' => ['controller' => 'ProfileController', 'method' => 'index'],
+    'profil/edit' => ['controller' => 'ProfileController', 'method' => 'index'],
     'profil/update' => ['controller' => 'ProfileController', 'method' => 'update'],
     'messages' => ['controller' => 'SocialController', 'method' => 'messages'],
     'messagerie' => ['controller' => 'SocialController', 'method' => 'messages'],
@@ -55,6 +56,8 @@ $routes = [
     'friends/action' => ['controller' => 'SocialController', 'method' => 'friendAction'],
     'binomage' => ['controller' => 'BinomageController', 'method' => 'index'],
     'binomage/action' => ['controller' => 'BinomageController', 'method' => 'action'],
+    'binomes' => ['controller' => 'BinomageController', 'method' => 'index'],
+    'binomes/action' => ['controller' => 'BinomageController', 'method' => 'action'],
     'stories/create' => ['controller' => 'StoryController', 'method' => 'create'],
     'stories/image' => ['controller' => 'StoryController', 'method' => 'image'],
     'stories/view' => ['controller' => 'StoryController', 'method' => 'markViewed'],
@@ -68,6 +71,7 @@ $routes = [
     'dashboard/index' => ['controller' => 'DashboardController', 'method' => 'index'],
     'dashboard/admin' => ['controller' => 'DashboardController', 'method' => 'adminDashboard'],
     'dashboard/delegue' => ['controller' => 'DashboardController', 'method' => 'delegueDashboard'],
+    'dashboard/classe' => ['controller' => 'DashboardController', 'method' => 'chefClasseDashboard'],
     'dashboard/chef-classe' => ['controller' => 'DashboardController', 'method' => 'chefClasseDashboard'],
     'dashboard/chef_classe' => ['controller' => 'DashboardController', 'method' => 'chefClasseDashboard'],
     'admin' => ['controller' => 'AdminController', 'method' => 'dashboard'],
@@ -109,6 +113,7 @@ $adminRoutes = [
 ];
 $roleRoutes = [
     'dashboard/delegue' => 'delegue_general',
+    'dashboard/classe' => 'delegue_de_classe',
     'dashboard/chef-classe' => 'delegue_de_classe',
     'dashboard/chef_classe' => 'delegue_de_classe',
 ];

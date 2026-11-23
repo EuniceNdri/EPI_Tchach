@@ -198,10 +198,10 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                 <strong><?= htmlspecialchars(($_SESSION['user_prenom'] ?? '') . ' ' . ($_SESSION['user_nom'] ?? '')) ?></strong>
                 <small><?= htmlspecialchars($_SESSION['user_email'] ?? '') ?></small>
               </div>
-              <a href="<?= $base ?>/profile" class="campus-dropdown-link">
+              <a href="<?= $base ?>/profil" class="campus-dropdown-link">
                 <span class="material-symbols-outlined">person</span> Mon profil
               </a>
-              <a href="<?= $base ?>/friends" class="campus-dropdown-link">
+              <a href="<?= $base ?>/amis" class="campus-dropdown-link">
                 <span class="material-symbols-outlined">group</span> Mes amis & relations
               </a>
               <a href="<?= $base ?>/salon?view=saved" class="campus-dropdown-link">
@@ -242,11 +242,11 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             <span class="material-symbols-outlined">bookmark</span>
             <span>Mes Sauvegardes</span>
           </a>
-          <a href="<?= $base ?>/friends" class="campus-nav-link">
+          <a href="<?= $base ?>/amis" class="campus-nav-link">
             <span class="material-symbols-outlined">volunteer_activism</span>
             <span>Amis & Entraide</span>
           </a>
-          <a href="<?= $base ?>/binomage" class="campus-nav-link">
+          <a href="<?= $base ?>/binomes" class="campus-nav-link">
             <span class="material-symbols-outlined">school</span>
             <span>Binômage & Mentorat</span>
           </a>

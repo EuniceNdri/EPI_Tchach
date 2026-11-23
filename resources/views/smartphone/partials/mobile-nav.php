@@ -53,7 +53,7 @@ if (str_contains($currentUri, '/messages')) {
     </a>
 
     <!-- 5. Profil / Plus -->
-    <a href="<?= $mobileNavBase ?>/profile" class="mobile-nav-item <?= $activeTab === 'profile' ? 'is-active' : '' ?>">
+    <a href="<?= $mobileNavBase ?>/profil" class="mobile-nav-item <?= $activeTab === 'profile' ? 'is-active' : '' ?>">
       <span class="material-symbols-outlined nav-icon" style="<?= $activeTab === 'profile' ? "font-variation-settings: 'FILL' 1;" : '' ?>">person</span>
       <span class="nav-label">Profil</span>
     </a>
@@ -94,11 +94,11 @@ if (str_contains($currentUri, '/messages')) {
           <span class="material-symbols-outlined">bookmark</span>
           <span>Mes Sauvegardes</span>
         </a>
-        <a href="<?= $mobileNavBase ?>/friends" class="mobile-drawer-link">
+        <a href="<?= $mobileNavBase ?>/amis" class="mobile-drawer-link">
           <span class="material-symbols-outlined">volunteer_activism</span>
           <span>Amis & Entraide</span>
         </a>
-        <a href="<?= $mobileNavBase ?>/binomage" class="mobile-drawer-link">
+        <a href="<?= $mobileNavBase ?>/binomes" class="mobile-drawer-link">
           <span class="material-symbols-outlined">school</span>
           <span>Binômage & Mentorat</span>
         </a>
