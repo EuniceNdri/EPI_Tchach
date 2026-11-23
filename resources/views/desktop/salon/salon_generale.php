@@ -96,7 +96,7 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
   ? $categoryId
   : (int)($postCategories[0]['id'] ?? 0);
 $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
-  ? url('public/' . ltrim((string)$_SESSION['user_avatar'], '/'))
+  ? (string)$_SESSION['user_avatar']
   : '';
 ?>
 <!DOCTYPE html>
@@ -827,7 +827,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                     <div class="campus-author-meta">
                       <div class="campus-author-name-line">
                         <strong class="campus-author-name"><?= htmlspecialchars($authorName) ?></strong>
-                        <span class="campus-role-pill"><?= htmlspecialchars($authorRole) ?></span>
+                        <?= renderUserBadges(getUserBadges($post), 2) ?>
                         <?php if ($post['statut'] === 'epingle'): ?>
                           <span class="campus-status-pill pinned">📌 Épinglée</span>
                         <?php endif; ?>

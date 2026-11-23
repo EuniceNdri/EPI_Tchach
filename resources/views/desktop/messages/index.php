@@ -314,8 +314,9 @@ $roleLabels = [
                     <a href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$member['id'] ?>" class="epi-drawer-user-link">
                       <?= renderAvatar((string)$member['prenom'], (string)$member['nom'], (string)($member['avatar_url'] ?? null), 36) ?>
                       <div class="epi-drawer-user-info">
-                        <div class="epi-drawer-user-name">
+                        <div class="epi-drawer-user-name" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
                           <strong><?= htmlspecialchars($mName) ?></strong>
+                          <?= renderUserBadges(getUserBadges($member), 1) ?>
                           <?php if ($isMe): ?>
                             <span class="epi-drawer-you-pill">Vous</span>
                           <?php endif; ?>
@@ -418,8 +419,9 @@ $roleLabels = [
               <?= renderAvatar((string)$selectedFriend['prenom'], (string)$selectedFriend['nom'], (string)($selectedFriend['avatar_url'] ?? null), 42, true) ?>
             </div>
             <div class="epi-chat-contact-info">
-              <h2 class="epi-chat-contact-name">
+              <h2 class="epi-chat-contact-name" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <?= htmlspecialchars($friendName) ?>
+                <?= renderUserBadges(getUserBadges($selectedFriend), 2) ?>
               </h2>
               <span class="epi-chat-contact-status">
                 <span class="epi-status-green">● En ligne</span> • <?= htmlspecialchars($friendRole) ?>

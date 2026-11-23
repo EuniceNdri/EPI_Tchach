@@ -231,7 +231,7 @@ $roleLabels = [
                   </div>
                   <div class="campus-friend-meta">
                     <a href="<?= htmlspecialchars($base) ?>/profile/<?= $fId ?>" class="campus-friend-name"><?= htmlspecialchars($fName) ?></a>
-                    <span class="campus-friend-role"><?= htmlspecialchars($fRole) ?></span>
+                    <?= renderUserBadges(getUserBadges($friend), 1) ?>
                   </div>
                 </div>
 

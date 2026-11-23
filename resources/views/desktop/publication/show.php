@@ -144,7 +144,7 @@ $roleLabels = [
             </a>
             <span>•</span>
             <span class="epi-author-badge">Posté par <?= htmlspecialchars($authorName) ?></span>
-            <span class="epi-role-pill"><?= htmlspecialchars($roleLabels[$publication['author_role']] ?? ucfirst((string)$publication['author_role'])) ?></span>
+            <?= renderUserBadges(getUserBadges($publication), 2) ?>
             <span>•</span>
             <time datetime="<?= htmlspecialchars((string)$publication['date_creation']) ?>"><?= htmlspecialchars(date('d/m/Y à H:i', strtotime((string)$publication['date_creation']))) ?></time>
           </div>
@@ -154,7 +154,10 @@ $roleLabels = [
         <div class="publication-detail-author" style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem;">
           <?= renderAvatar((string)($publication['prenom'] ?? ''), (string)($publication['nom'] ?? ''), (string)($publication['avatar_url'] ?? null), 46) ?>
           <div>
-            <strong style="font-size:1.05rem; display:block;"><?= htmlspecialchars($authorName) ?></strong>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong style="font-size:1.05rem;"><?= htmlspecialchars($authorName) ?></strong>
+              <?= renderUserBadges(getUserBadges($publication), 2) ?>
+            </div>
             <span style="font-size:0.83rem; color:var(--community-muted);"><?= htmlspecialchars((string)$publication['zone_name']) ?> · <?= htmlspecialchars((string)$publication['category_name']) ?></span>
           </div>
         </div>
@@ -398,8 +401,9 @@ $roleLabels = [
                   <?= renderAvatar((string)($comment['prenom'] ?? 'M'), (string)($comment['nom'] ?? ''), (string)($comment['avatar_url'] ?? null), 36) ?>
                 </div>
                 <div class="publication-comment-content">
-                  <div class="publication-comment-meta">
+                  <div class="publication-comment-meta" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <strong><?= htmlspecialchars($commentName) ?></strong>
+                    <?= renderUserBadges(getUserBadges($comment), 1) ?>
                     <time datetime="<?= htmlspecialchars((string)$comment['date_creation']) ?>"><?= htmlspecialchars(date('d/m/Y à H:i', strtotime((string)$comment['date_creation']))) ?></time>
                     <?php if (!empty($comment['est_solution'])): ?><span class="epi-status-pill is-solved">✓ Solution</span><?php endif; ?>
                   </div>

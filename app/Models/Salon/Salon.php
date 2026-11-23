@@ -634,8 +634,8 @@ class Salon {
         $typeZone = in_array($typeZone, ['generale', 'filiere', 'professeurs', 'delegation', 'libre'], true) ? $typeZone : 'libre';
 
         $stmt = $this->pdo->prepare("
-            INSERT INTO zones (nom, type_zone, visibilite, description, createur_id, date_creation) 
-            VALUES (:nom, :type_zone, :visibilite, :description, :createur_id, NOW())
+            INSERT INTO zones (nom, type_zone, visibilite, description, createur_id)
+            VALUES (:nom, :type_zone, :visibilite, :description, :createur_id)
         ");
 
         $success = $stmt->execute([
@@ -670,8 +670,8 @@ class Salon {
             $initialCategories = ['Général'];
         }
         $catStmt = $this->pdo->prepare("
-            INSERT INTO categories (zone_id, nom, slug, description, ordre, date_creation)
-            VALUES (:zone_id, :nom, :slug, :description, :ordre, NOW())
+            INSERT INTO categories (zone_id, nom, slug, description, ordre)
+            VALUES (:zone_id, :nom, :slug, :description, :ordre)
         ");
         $order = 1;
         foreach ($initialCategories as $catName) {

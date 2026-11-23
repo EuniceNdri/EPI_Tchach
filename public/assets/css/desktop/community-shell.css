@@ -1845,3 +1845,143 @@ body.community-shell .epi-salon-grid {
 .epi-nav-item svg {
   flex-shrink: 0;
 }
+
+/* ==============================================================
+ * BADGES DE DÉCORATION & STATUTS UTILISATEURS (MVP)
+ * ============================================================== */
+.campus-badges-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  vertical-align: middle;
+}
+
+.campus-user-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  user-select: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: transform 0.15s ease;
+}
+
+.campus-user-badge:hover {
+  transform: translateY(-1px);
+}
+
+.campus-user-badge .badge-icon {
+  font-size: 13px !important;
+  font-variation-settings: 'FILL' 1, 'wght' 600;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.campus-user-badge .badge-label {
+  display: inline-block;
+  line-height: 1.2;
+}
+
+/* 1. Administrateur */
+.campus-user-badge.badge-admin {
+  background: rgba(220, 38, 38, 0.1);
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+[data-theme="dark"] .campus-user-badge.badge-admin {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+/* 2. Professeur */
+.campus-user-badge.badge-prof {
+  background: rgba(37, 99, 235, 0.1);
+  color: #2563eb;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+}
+[data-theme="dark"] .campus-user-badge.badge-prof {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+/* 3. Délégué Général */
+.campus-user-badge.badge-delegue-gen {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+[data-theme="dark"] .campus-user-badge.badge-delegue-gen {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+/* 4. Délégué de classe */
+.campus-user-badge.badge-delegue {
+  background: rgba(234, 88, 12, 0.1);
+  color: #c2410c;
+  border: 1px solid rgba(234, 88, 12, 0.25);
+}
+[data-theme="dark"] .campus-user-badge.badge-delegue {
+  background: rgba(249, 115, 22, 0.18);
+  color: #fb923c;
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+/* 5. Mentor */
+.campus-user-badge.badge-mentor {
+  background: rgba(13, 148, 136, 0.1);
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.25);
+}
+[data-theme="dark"] .campus-user-badge.badge-mentor {
+  background: rgba(20, 184, 166, 0.18);
+  color: #2dd4bf;
+  border-color: rgba(20, 184, 166, 0.35);
+}
+
+/* 6. Mentoré */
+.campus-user-badge.badge-mentore {
+  background: rgba(5, 150, 105, 0.1);
+  color: #047857;
+  border: 1px solid rgba(5, 150, 105, 0.25);
+}
+[data-theme="dark"] .campus-user-badge.badge-mentore {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+/* 7. 2ème année */
+.campus-user-badge.badge-annee-2 {
+  background: rgba(71, 85, 105, 0.08);
+  color: #334155;
+  border: 1px solid rgba(71, 85, 105, 0.2);
+}
+[data-theme="dark"] .campus-user-badge.badge-annee-2 {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+/* 8. 1ère année */
+.campus-user-badge.badge-annee-1 {
+  background: rgba(100, 116, 139, 0.08);
+  color: #475569;
+  border: 1px solid rgba(100, 116, 139, 0.2);
+}
+[data-theme="dark"] .campus-user-badge.badge-annee-1 {
+  background: rgba(148, 163, 184, 0.12);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+

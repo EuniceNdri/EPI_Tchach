@@ -225,10 +225,16 @@ if (!function_exists('renderAvatar')) {
 
         $cleanAvatar = $avatarUrl !== null ? trim($avatarUrl) : '';
         if ($cleanAvatar !== '') {
-            $imgSrc = url('public/' . ltrim($cleanAvatar, '/'));
+            if (preg_match('#^https?://#i', $cleanAvatar)) {
+                $imgSrc = $cleanAvatar;
+            } elseif (str_starts_with(ltrim($cleanAvatar, '/'), 'public/')) {
+                $imgSrc = url(ltrim($cleanAvatar, '/'));
+            } else {
+                $imgSrc = url('public/' . ltrim($cleanAvatar, '/'));
+            }
             $escapedSrc = htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8');
             return "<div class=\"{$classes}\" style=\"width:{$size}px; height:{$size}px; font-size:{$fontSize}px;\" title=\"{$escapedName}\">"
-                 . "<img class=\"campus-avatar-img\" src=\"{$escapedSrc}\" alt=\"{$escapedName}\" loading=\"lazy\" onerror=\"this.style.display='none'; this.nextElementSibling.style.display='flex';\" />"
+                 . "<img class=\"campus-avatar-img\" src=\"{$escapedSrc}\" alt=\"{$escapedName}\" loading=\"lazy\" onerror=\"this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';\" />"
                  . "<span class=\"campus-avatar-fallback\" style=\"display:none; background:{$bg};\">{$initial}</span>"
                  . $dotHtml
                  . "</div>";
@@ -238,5 +244,174 @@ if (!function_exists('renderAvatar')) {
              . "<span class=\"campus-avatar-fallback\" style=\"background:{$bg};\">{$initial}</span>"
              . $dotHtml
              . "</div>";
+    }
+}
+
+if (!function_exists('getUserBadges')) {
+    /**
+     * Calcule et retourne la liste ordonnée des badges de décoration d'un utilisateur.
+     *
+     * @param array $user Données utilisateur (id, role, annee, etc.)
+     * @param PDO|null $pdo Instance PDO optionnelle
+     * @return array Liste des badges avec code, libelle, icone, classe CSS, et niveau de priorité
+     */
+    function getUserBadges(array $user, ?PDO $pdo = null): array
+    {
+        global $pdo;
+        $badges = [];
+        $userId = (int)($user['id'] ?? ($user['utilisateur_id'] ?? ($user['auteur_id'] ?? 0)));
+        $role = strtolower(trim((string)($user['role'] ?? ($user['author_role'] ?? ''))));
+        $annee = (int)($user['annee'] ?? ($user['author_annee'] ?? 0));
+
+        // 1. Administrateur (Priorité 1)
+        if ($role === 'administrateur' || $role === 'admin') {
+            $badges[] = [
+                'code' => 'admin',
+                'label' => 'Admin',
+                'icon' => 'admin_panel_settings',
+                'class' => 'badge-admin',
+                'priority' => 1
+            ];
+        }
+
+        // 2. Professeur (Priorité 2)
+        if ($role === 'professeur') {
+            $badges[] = [
+                'code' => 'prof',
+                'label' => 'Professeur',
+                'icon' => 'school',
+                'class' => 'badge-prof',
+                'priority' => 2
+            ];
+        }
+
+        // 3. Délégué Général (Priorité 3)
+        if ($role === 'delegue_general') {
+            $badges[] = [
+                'code' => 'delegue-gen',
+                'label' => 'Délégué Général',
+                'icon' => 'military_tech',
+                'class' => 'badge-delegue-gen',
+                'priority' => 3
+            ];
+        }
+
+        // 4. Délégué de classe (Priorité 4)
+        if ($role === 'delegue_de_classe') {
+            $badges[] = [
+                'code' => 'delegue',
+                'label' => 'Délégué',
+                'icon' => 'badge',
+                'class' => 'badge-delegue',
+                'priority' => 4
+            ];
+        }
+
+        // 5 & 6. Mentor / Mentoré (Priorité 5 & 6)
+        $isMentor = !empty($user['is_mentor']);
+        $isMentore = !empty($user['is_mentore']);
+
+        // Vérification automatique en cache mémoire si non fourni
+        if (!$isMentor && !$isMentore && $userId > 0 && isset($pdo) && $pdo instanceof PDO) {
+            static $binomageBadgeCache = [];
+            if (!isset($binomageBadgeCache[$userId])) {
+                try {
+                    $bStmt = $pdo->prepare("
+                        SELECT 
+                            SUM(CASE WHEN mentor_id = ? AND statut = 'accepte' THEN 1 ELSE 0 END) as cnt_mentor,
+                            SUM(CASE WHEN mentore_id = ? AND statut = 'accepte' THEN 1 ELSE 0 END) as cnt_mentore
+                        FROM binomages 
+                        WHERE (mentor_id = ? OR mentore_id = ?) AND statut = 'accepte'
+                    ");
+                    $bStmt->execute([$userId, $userId, $userId, $userId]);
+                    $bRow = $bStmt->fetch(PDO::FETCH_ASSOC);
+                    $binomageBadgeCache[$userId] = [
+                        'mentor' => (int)($bRow['cnt_mentor'] ?? 0) > 0,
+                        'mentore' => (int)($bRow['cnt_mentore'] ?? 0) > 0,
+                    ];
+                } catch (Throwable $t) {
+                    $binomageBadgeCache[$userId] = ['mentor' => false, 'mentore' => false];
+                }
+            }
+            $isMentor = $binomageBadgeCache[$userId]['mentor'] ?? false;
+            $isMentore = $binomageBadgeCache[$userId]['mentore'] ?? false;
+        }
+
+        if ($isMentor) {
+            $badges[] = [
+                'code' => 'mentor',
+                'label' => 'Mentor',
+                'icon' => 'volunteer_activism',
+                'class' => 'badge-mentor',
+                'priority' => 5
+            ];
+        }
+
+        if ($isMentore) {
+            $badges[] = [
+                'code' => 'mentore',
+                'label' => 'Mentoré',
+                'icon' => 'group',
+                'class' => 'badge-mentore',
+                'priority' => 6
+            ];
+        }
+
+        // 7 & 8. Année scolaire (2ème année puis 1ère année)
+        if ($annee === 2) {
+            $badges[] = [
+                'code' => 'annee-2',
+                'label' => '2ème année',
+                'icon' => 'looks_two',
+                'class' => 'badge-annee-2',
+                'priority' => 7
+            ];
+        } elseif ($annee === 1) {
+            $badges[] = [
+                'code' => 'annee-1',
+                'label' => '1ère année',
+                'icon' => 'looks_one',
+                'class' => 'badge-annee-1',
+                'priority' => 8
+            ];
+        }
+
+        // Tri par ordre de priorité
+        usort($badges, static fn($a, $b) => $a['priority'] <=> $b['priority']);
+
+        return $badges;
+    }
+}
+
+if (!function_exists('renderUserBadges')) {
+    /**
+     * Rendu HTML propre et accessible d'une liste de badges de décoration.
+     *
+     * @param array $badges Liste des badges issus de getUserBadges()
+     * @param int $limit Nombre maximum de badges affichés (ex: 1 commentaire, 2 post, 10 profil)
+     * @param string $extraClass Classes CSS supplémentaires pour le conteneur
+     * @return string Code HTML des badges
+     */
+    function renderUserBadges(array $badges, int $limit = 2, string $extraClass = ''): string
+    {
+        if (empty($badges)) {
+            return '';
+        }
+
+        $slice = array_slice($badges, 0, $limit);
+        $html = '<span class="campus-badges-list ' . htmlspecialchars($extraClass, ENT_QUOTES, 'UTF-8') . '">';
+        foreach ($slice as $b) {
+            $label = htmlspecialchars($b['label'] ?? '', ENT_QUOTES, 'UTF-8');
+            $icon = htmlspecialchars($b['icon'] ?? '', ENT_QUOTES, 'UTF-8');
+            $badgeClass = htmlspecialchars($b['class'] ?? 'badge-default', ENT_QUOTES, 'UTF-8');
+
+            $html .= '<span class="campus-user-badge ' . $badgeClass . '" title="' . $label . '">'
+                   . '<span class="material-symbols-outlined badge-icon" aria-hidden="true">' . $icon . '</span>'
+                   . '<span class="badge-label">' . $label . '</span>'
+                   . '</span>';
+        }
+        $html .= '</span>';
+
+        return $html;
     }
 }

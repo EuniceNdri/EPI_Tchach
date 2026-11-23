@@ -320,14 +320,12 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
 
               <!-- Informations textuelles & Badges -->
               <div class="campus-profile-info">
-                <div class="campus-profile-name-row">
+                <div class="campus-profile-name-row" style="display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                   <h1 class="campus-profile-name profile-dynamic-name"><?= htmlspecialchars($sessionFullName) ?></h1>
                   <span class="campus-verified-icon" title="Profil vérifié par l'école">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
                   </span>
-                  <span class="campus-role-badge <?= htmlspecialchars($sessionRole) ?> profile-dynamic-role">
-                    <?= htmlspecialchars($roleLabels[$sessionRole] ?? ucfirst($sessionRole)) ?>
-                  </span>
+                  <?= renderUserBadges(getUserBadges($user ?? []), 10, 'profile-header-badges') ?>
                 </div>
 
                 <div class="campus-profile-meta-row">

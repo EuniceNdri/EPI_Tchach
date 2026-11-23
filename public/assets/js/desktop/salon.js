@@ -1029,8 +1029,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="drawer-comment-header">
           <div style="display:flex; align-items:center; gap:0.5rem;">
             ${avatarHtml}
-            <div>
+            <div style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">
               <span class="drawer-comment-author">${c.prenom || ''} ${c.nom || ''}</span>
+              ${c.role === 'administrateur' ? '<span class="campus-user-badge badge-admin"><span class="material-symbols-outlined badge-icon">admin_panel_settings</span>Admin</span>' : (c.role === 'professeur' ? '<span class="campus-user-badge badge-prof"><span class="material-symbols-outlined badge-icon">school</span>Prof</span>' : (c.role === 'delegue_general' || c.role === 'delegue_de_classe' ? '<span class="campus-user-badge badge-delegue"><span class="material-symbols-outlined badge-icon">badge</span>Délégué</span>' : ''))}
             </div>
           </div>
           <span class="drawer-comment-time">${c.date_creation || ''}</span>

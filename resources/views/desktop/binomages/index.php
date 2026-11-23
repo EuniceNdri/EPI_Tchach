@@ -290,7 +290,10 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
                 <?php endif; ?>
               </div>
               <div class="binomage-user-info">
-                <h3><?= htmlspecialchars($mentor['mentor_prenom'] . ' ' . $mentor['mentor_nom']) ?></h3>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <h3 style="margin:0;"><?= htmlspecialchars($mentor['mentor_prenom'] . ' ' . $mentor['mentor_nom']) ?></h3>
+                  <?= renderUserBadges([['code' => 'mentor', 'label' => 'Mentor', 'icon' => 'volunteer_activism', 'class' => 'badge-mentor', 'priority' => 1]], 1) ?>
+                </div>
                 <div class="binomage-user-sub">
                   <?= htmlspecialchars($mentor['filiere'] ?? '') ?> · <?= (int)$mentor['mentor_annee'] ?>ème année · Mentor Certifié
                 </div>
@@ -423,7 +426,10 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
                       <?php endif; ?>
                     </div>
                     <div class="binomage-user-info">
-                      <h3><?= htmlspecialchars($candidate['prenom'] . ' ' . $candidate['nom']) ?></h3>
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <h3 style="margin:0;"><?= htmlspecialchars($candidate['prenom'] . ' ' . $candidate['nom']) ?></h3>
+                        <?= renderUserBadges(getUserBadges($candidate), 2) ?>
+                      </div>
                       <div class="binomage-user-sub">
                         <?= htmlspecialchars($candidate['filiere'] ?? '') ?> · <?= (int)$candidate['annee'] ?>ème année
                       </div>
@@ -498,7 +504,10 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
                       <?php endif; ?>
                     </div>
                     <div class="binomage-user-info">
-                      <h3><?= htmlspecialchars($mentee['mentore_prenom'] . ' ' . $mentee['mentore_nom']) ?></h3>
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <h3 style="margin:0;"><?= htmlspecialchars($mentee['mentore_prenom'] . ' ' . $mentee['mentore_nom']) ?></h3>
+                        <?= renderUserBadges([['code' => 'mentore', 'label' => 'Mentoré', 'icon' => 'group', 'class' => 'badge-mentore', 'priority' => 1]], 1) ?>
+                      </div>
                       <div class="binomage-user-sub">
                         1ère année · <?= htmlspecialchars($mentee['filiere'] ?? '') ?>
                       </div>
