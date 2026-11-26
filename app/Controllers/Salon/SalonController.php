@@ -199,6 +199,64 @@ class SalonController {
         require_once getViewPath('salon/salon_generale.php');
     }
 
+    /**
+     * Page dédiée "Zones & Espaces d'Étude"
+     */
+    public function zones(): void {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            header('Location: ' . url('login'));
+            exit;
+        }
+
+        $userRole = strtolower($_SESSION['user_role'] ?? 'etudiant');
+
+        // Récupération de toutes les zones actives avec statut d'appartenance
+        $allZonesStmt = $this->pdo->prepare("
+            SELECT z.id, z.nom, z.type_zone, z.visibilite, z.description, z.createur_id, z.est_generale, z.date_creation,
+                   az.role_dans_zone,
+                   CASE WHEN az.utilisateur_id IS NOT NULL OR z.est_generale = 1 OR z.type_zone = 'generale' THEN 1 ELSE 0 END AS is_member,
+                   (SELECT COUNT(*) FROM appartenance_zones members WHERE members.zone_id = z.id) AS membres_count,
+                   (SELECT COUNT(*) FROM categories c WHERE c.zone_id = z.id AND c.est_active = 1) AS categories_count,
+                   (SELECT COUNT(*) FROM publications p JOIN categories cp ON cp.id = p.categorie_id WHERE cp.zone_id = z.id) AS publications_count
+            FROM zones z
+            LEFT JOIN appartenance_zones az
+              ON az.zone_id = z.id AND az.utilisateur_id = :uid
+            WHERE z.est_active = 1
+            ORDER BY is_member DESC, FIELD(z.type_zone, 'generale', 'filiere', 'professeurs', 'delegation', 'libre'), z.nom
+        ");
+        $allZonesStmt->execute(['uid' => $userId]);
+        $zonesList = $allZonesStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Attacher les catégories actives pour chaque zone
+        $zoneIds = array_column($zonesList, 'id');
+        if ($zoneIds) {
+            $placeholders = implode(',', array_fill(0, count($zoneIds), '?'));
+            $catStmt = $this->pdo->prepare("
+                SELECT c.id, c.zone_id, c.nom, c.description,
+                       (SELECT COUNT(*) FROM publications p WHERE p.categorie_id = c.id AND p.est_signale = 0) AS publications_count
+                FROM categories c
+                WHERE c.est_active = 1 AND c.zone_id IN ($placeholders)
+                ORDER BY c.ordre, c.nom
+            ");
+            $catStmt->execute($zoneIds);
+            $catByZone = [];
+            foreach ($catStmt->fetchAll(PDO::FETCH_ASSOC) as $cat) {
+                $catByZone[(int)$cat['zone_id']][] = $cat;
+            }
+            foreach ($zonesList as &$zoneItem) {
+                $zoneItem['categories'] = $catByZone[(int)$zoneItem['id']] ?? [];
+            }
+            unset($zoneItem);
+        }
+
+        $flashSuccess = $_SESSION['flash_success'] ?? '';
+        $flashError = $_SESSION['flash_error'] ?? '';
+        unset($_SESSION['flash_success'], $_SESSION['flash_error']);
+
+        require_once getViewPath('zones/index.php');
+    }
+
     public function mentionableUsers(): void {
         header('Content-Type: application/json; charset=UTF-8');
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {

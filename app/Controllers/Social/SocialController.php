@@ -145,6 +145,22 @@ class SocialController
         $flashSuccess = (string)($_SESSION['flash_success'] ?? '');
         $flashError = (string)($_SESSION['flash_error'] ?? '');
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
+
+        if (isset($_GET['ajax']) || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'))) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode([
+                'success' => true,
+                'currentUserId' => $userId,
+                'selectedFriend' => $selectedFriend,
+                'selectedGroup' => $selectedGroup,
+                'messages' => $messages,
+                'groupMessages' => $groupMessages,
+                'groupMembers' => $groupMembers,
+                'csrfToken' => $csrfToken,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+
         require getViewPath('messages/index.php');
     }
 
@@ -165,6 +181,12 @@ class SocialController
         } catch (PDOException $exception) {
             error_log('Envoi du message de groupe impossible : ' . $exception->getMessage());
             $_SESSION['flash_error'] = 'Le message n’a pas pu être envoyé.';
+        }
+
+        if (isset($_GET['ajax']) || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'))) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['success' => true, 'group_id' => (int)$groupId], JSON_UNESCAPED_UNICODE);
+            exit;
         }
 
         header('Location: ' . url('messages?group=' . (int)$groupId));
@@ -297,6 +319,12 @@ class SocialController
         } catch (RuntimeException $exception) {
             error_log('Erreur de fichier lors de l’envoi de message privé : ' . $exception->getMessage());
             $_SESSION['flash_error'] = $exception->getMessage();
+        }
+
+        if (isset($_GET['ajax']) || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'))) {
+            header('Content-Type: application/json; charset=UTF-8');
+            echo json_encode(['success' => true, 'message_id' => $messageId ?? 0, 'recipient_id' => (int)$recipientId], JSON_UNESCAPED_UNICODE);
+            exit;
         }
 
         header('Location: ' . url('messages?user=' . (int)$recipientId));

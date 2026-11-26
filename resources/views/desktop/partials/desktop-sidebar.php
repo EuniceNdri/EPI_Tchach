@@ -108,10 +108,10 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
         <span class="sidebar-nav-label">Fil public / Salon</span>
       </a>
 
-      <!-- 2. Mes Espaces & Zones -->
-      <a href="<?= htmlspecialchars($base) ?>/salon?view=zones" class="sidebar-nav-item <?= $activeNav === 'zones' ? 'is-active' : '' ?>" title="Mes Zones & Salons">
-        <span class="material-symbols-outlined sidebar-nav-icon">folder_open</span>
-        <span class="sidebar-nav-label">Mes Zones & Salons</span>
+      <!-- 2. Zones -->
+      <a href="<?= htmlspecialchars($base) ?>/zones" class="sidebar-nav-item <?= $activeNav === 'zones' ? 'is-active' : '' ?>" title="Zones">
+        <span class="material-symbols-outlined sidebar-nav-icon">hub</span>
+        <span class="sidebar-nav-label">Zones</span>
       </a>
 
       <!-- 3. Binômage & Mentorat -->

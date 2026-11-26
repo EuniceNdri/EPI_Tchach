@@ -7,7 +7,7 @@ $routes = [
     'salon' => ['controller' => 'SalonController', 'method' => 'index'],
     'salons' => ['controller' => 'SalonController', 'method' => 'index'],
     'Salon' => ['controller' => 'SalonController', 'method' => 'index'],
-    'zones' => ['controller' => 'SalonController', 'method' => 'index'],
+    'zones' => ['controller' => 'SalonController', 'method' => 'zones'],
     'zones/creer' => ['controller' => 'SalonController', 'method' => 'createZone'],
     'zone/join' => ['controller' => 'SalonController', 'method' => 'joinZone'],
     'zone/leave' => ['controller' => 'SalonController', 'method' => 'leaveZone'],

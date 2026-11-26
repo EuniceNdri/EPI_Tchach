@@ -466,6 +466,7 @@ if (!function_exists('getViewPath')) {
             'friends/index.php' => ['friends/index.php', 'amis/index.php'],
             'binomes/index.php' => ['binomes/index.php', 'binomages/index.php'],
             'binomages/index.php' => ['binomages/index.php', 'binomes/index.php'],
+            'zones/index.php' => ['zones/index.php', 'salon/zones.php'],
         ];
 
         $candidates = $aliases[$cleanPath] ?? [$cleanPath];
