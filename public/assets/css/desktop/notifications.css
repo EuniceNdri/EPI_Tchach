@@ -396,8 +396,8 @@ body.community-notifications {
 
 /* Notifications Full-Width Modern Grid */
 body.community-notifications .epi-salon-grid {
-  max-width: 1240px;
-  width: 95%;
+  max-width: none;
+  width: 100%;
   margin: 1.25rem auto 3rem;
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);

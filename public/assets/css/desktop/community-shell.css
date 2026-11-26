@@ -1655,7 +1655,8 @@ body.community-shell .epi-salon-grid {
     display: grid !important;
     grid-template-columns: 275px minmax(0, 1fr) !important;
     gap: 1.5rem !important;
-    width: min(100%, 1440px) !important;
+    width: 100% !important;
+    max-width: none !important;
     margin: 0 auto !important;
     padding: 1.25rem 1.25rem 4rem !important;
     align-items: start !important;
@@ -2004,7 +2005,8 @@ body.community-shell .epi-salon-grid.has-rightbar {
     gap: 14px;
     box-sizing: border-box;
     z-index: 30;
-    max-height: calc(100vh - 96px);
+    height: calc(100vh - 92px);
+    max-height: calc(100vh - 92px);
     overflow-y: auto;
     scrollbar-width: thin;
 }
@@ -2574,4 +2576,127 @@ body.community-shell .epi-salon-grid.has-rightbar {
 
 [data-theme="dark"] .sidebar-cta-sub {
     color: #94a3b8;
+}
+
+.sidebar-collapse-btn {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 9px;
+    background: rgba(0, 104, 95, 0.08);
+    color: #00685f;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.sidebar-collapse-btn:hover {
+    background: rgba(0, 104, 95, 0.16);
+}
+
+[data-theme="dark"] .sidebar-collapse-btn {
+    background: rgba(45, 212, 191, 0.12);
+    color: #6bd8cb;
+}
+
+@media (min-width: 1025px) {
+    .campus-layout {
+        width: 100%;
+        max-width: none;
+        grid-template-columns: 275px minmax(0, 1fr);
+        transition: grid-template-columns 0.25s ease;
+    }
+
+    .campus-layout:has(.campus-unified-sidebar.is-collapsed) {
+        grid-template-columns: 76px minmax(0, 1fr);
+    }
+
+    .epi-salon-grid:has(.campus-unified-sidebar.is-collapsed),
+    body.community-salon .epi-salon-grid:has(.campus-unified-sidebar.is-collapsed),
+    body.community-shell .epi-salon-grid:has(.campus-unified-sidebar.is-collapsed) {
+        grid-template-columns: 76px minmax(0, 1fr) !important;
+        transition: grid-template-columns 0.25s ease;
+    }
+
+    .epi-salon-grid:has(.campus-unified-sidebar.is-collapsed):has(.epi-sidebar-right),
+    .epi-salon-grid:has(.campus-unified-sidebar.is-collapsed):has(.campus-sidebar-right),
+    .epi-salon-grid:has(.campus-unified-sidebar.is-collapsed).has-rightbar {
+        grid-template-columns: 76px minmax(0, 1fr) 310px !important;
+    }
+
+    .campus-unified-sidebar {
+        transition: width 0.25s ease, padding 0.25s ease;
+    }
+
+    .campus-unified-sidebar.is-collapsed {
+        width: 76px;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 8px;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-traffic-header {
+        justify-content: center;
+        width: 100%;
+        padding: 0;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-traffic-lights,
+    .campus-unified-sidebar.is-collapsed .sidebar-version-tag,
+    .campus-unified-sidebar.is-collapsed .sidebar-user-details,
+    .campus-unified-sidebar.is-collapsed .sidebar-user-chevron,
+    .campus-unified-sidebar.is-collapsed .sidebar-section-header,
+    .campus-unified-sidebar.is-collapsed .sidebar-nav-label,
+    .campus-unified-sidebar.is-collapsed .sidebar-pill-badge,
+    .campus-unified-sidebar.is-collapsed .sidebar-nested-card,
+    .campus-unified-sidebar.is-collapsed .sidebar-dock-header,
+    .campus-unified-sidebar.is-collapsed .sidebar-cta-text {
+        display: none;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-user-header,
+    .campus-unified-sidebar.is-collapsed .sidebar-nav-section,
+    .campus-unified-sidebar.is-collapsed .sidebar-nav-menu,
+    .campus-unified-sidebar.is-collapsed .sidebar-dock-card,
+    .campus-unified-sidebar.is-collapsed .sidebar-cta-card {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-user-header,
+    .campus-unified-sidebar.is-collapsed .sidebar-nav-item,
+    .campus-unified-sidebar.is-collapsed .sidebar-dock-icons {
+        justify-content: center;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-user-header {
+        padding: 8px 0;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-nav-item {
+        gap: 0;
+        padding: 10px 0;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-dock-card {
+        padding: 6px;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-dock-icons {
+        flex-direction: column;
+    }
+
+    .campus-unified-sidebar.is-collapsed .sidebar-cta-card {
+        padding: 8px 4px;
+    }
+
+    .campus-sidebar-collapsed > .notifications-sidebar-wrapper {
+        width: 76px !important;
+    }
+
+    .campus-sidebar-collapsed > div[class~="pl-[304px]"] {
+        padding-left: 104px !important;
+    }
 }

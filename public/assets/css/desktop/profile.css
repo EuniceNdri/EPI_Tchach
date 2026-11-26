@@ -1102,7 +1102,8 @@ body.campus-profile-page .epi-salon-grid {
     grid-template-columns: minmax(230px, 260px) minmax(0, 1fr) !important;
     grid-template-areas: "sidebar main" !important;
     gap: 1.5rem !important;
-    width: min(100%, 1600px) !important;
+    width: 100% !important;
+    max-width: none !important;
     padding: 1.25rem 1.5rem 4rem !important;
 }
 

@@ -299,7 +299,7 @@ $displayUnreadCount = max($unreadCount, $countUnreadDynamic);
   <!-- ==============================================================
    * BARRE LATÉRALE GAUCHE UNIFIÉE (Style Image 2)
    * ============================================================== -->
-  <div style="position:fixed; left:16px; top:76px; bottom:16px; z-index:30;">
+  <div class="notifications-sidebar-wrapper" style="position:fixed; left:16px; top:76px; bottom:16px; z-index:30;">
     <?php 
       $activeNav = 'notifications';
       include ROOT_PATH . '/resources/views/desktop/partials/desktop-sidebar.php'; 
@@ -317,7 +317,7 @@ $displayUnreadCount = max($unreadCount, $countUnreadDynamic);
         <div class="fixed top-20 right-8 z-50 flex flex-col gap-2 pointer-events-none" id="toast-center"></div>
 
         <!-- Grille asymétrique Desktop 12 colonnes -->
-        <div class="w-full max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+        <div class="w-full max-w-none mx-auto grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
 
           <!-- ========================================================
            * COLONNE GAUCHE / CENTRALE : FLUX (lg:col-span-8)

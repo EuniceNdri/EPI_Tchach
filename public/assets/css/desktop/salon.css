@@ -725,11 +725,22 @@ h1, h2, h3, h4, h5, h6, .font-headline {
 /* ==============================================================
  * 3. CONTENU PRINCIPAL & GRILLE 3 COLONNES
  * ============================================================== */
+.campus-layout {
+  display: grid;
+  grid-template-columns: 275px minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0.75rem 1.5rem 3rem;
+  box-sizing: border-box;
+}
+
 .campus-main-wrapper {
-  margin-left: 260px;
+  min-width: 0;
   min-height: calc(100vh - 67px);
   background: var(--campus-bg);
-  padding: 1.5rem 2rem 3rem;
+  padding: 0;
 }
 
 .campus-content-stage {
@@ -2967,9 +2978,15 @@ h1, h2, h3, h4, h5, h6, .font-headline {
   .campus-sidebar-nav {
     display: none;
   }
+  .campus-layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.5rem 1rem 1rem;
+  }
+  .campus-layout > .campus-unified-sidebar {
+    display: none;
+  }
   .campus-main-wrapper {
-    margin-left: 0;
-    padding: 1rem;
+    min-height: 0;
   }
   .campus-3col-grid {
     grid-template-columns: 1fr;
@@ -3155,26 +3172,52 @@ body.community-shell .epi-topbar-inner {
 body.community-salon .epi-salon-grid,
 body.community-shell .epi-salon-grid {
   display: grid !important;
-  grid-template-columns: 260px minmax(0, 1fr) 310px !important;
-  grid-template-areas:
-    "sidebar main rightbar"
-    "sidebar main ."
-    ".       main ." !important;
+  grid-template-columns: 275px minmax(0, 1fr) !important;
+  grid-template-areas: "sidebar main" !important;
   gap: 1.5rem !important;
-  width: min(100%, 1440px) !important;
+  width: 100% !important;
+  max-width: none !important;
   margin: 0 auto !important;
   padding: 1.25rem 1.25rem 4rem !important;
   align-items: start !important;
   box-sizing: border-box !important;
 }
 
+.epi-salon-grid:has(.epi-sidebar-right),
+.epi-salon-grid:has(.campus-sidebar-right),
+.epi-salon-grid.has-rightbar,
+body.community-salon .epi-salon-grid:has(.epi-sidebar-right),
+body.community-salon .epi-salon-grid:has(.campus-sidebar-right),
+body.community-salon .epi-salon-grid.has-rightbar,
+body.community-shell .epi-salon-grid:has(.epi-sidebar-right),
+body.community-shell .epi-salon-grid:has(.campus-sidebar-right),
+body.community-shell .epi-salon-grid.has-rightbar {
+  grid-template-columns: 275px minmax(0, 1fr) 310px !important;
+  grid-template-areas:
+    "sidebar main rightbar"
+    "sidebar main ."
+    ".       main ." !important;
+}
+
 @media (max-width: 1240px) {
   .epi-salon-grid,
   body.community-salon .epi-salon-grid,
   body.community-shell .epi-salon-grid {
-    grid-template-columns: 240px minmax(0, 1fr) 280px !important;
+    grid-template-columns: 250px minmax(0, 1fr) !important;
     gap: 1rem !important;
     padding: 1rem 0.85rem 3rem !important;
+  }
+
+  .epi-salon-grid:has(.epi-sidebar-right),
+  .epi-salon-grid:has(.campus-sidebar-right),
+  .epi-salon-grid.has-rightbar,
+  body.community-salon .epi-salon-grid:has(.epi-sidebar-right),
+  body.community-salon .epi-salon-grid:has(.campus-sidebar-right),
+  body.community-salon .epi-salon-grid.has-rightbar,
+  body.community-shell .epi-salon-grid:has(.epi-sidebar-right),
+  body.community-shell .epi-salon-grid:has(.campus-sidebar-right),
+  body.community-shell .epi-salon-grid.has-rightbar {
+    grid-template-columns: 240px minmax(0, 1fr) 280px !important;
   }
 }
 
@@ -3182,10 +3225,15 @@ body.community-shell .epi-salon-grid {
   .epi-salon-grid,
   body.community-salon .epi-salon-grid,
   body.community-shell .epi-salon-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: "main" !important;
+  }
+
+  .epi-salon-grid:has(.epi-sidebar-right),
+  .epi-salon-grid:has(.campus-sidebar-right),
+  .epi-salon-grid.has-rightbar {
     grid-template-columns: minmax(0, 1fr) 290px !important;
-    grid-template-areas:
-      "main rightbar"
-      "main ." !important;
+    grid-template-areas: "main rightbar" "main ." !important;
   }
 
   .epi-sidebar-left {

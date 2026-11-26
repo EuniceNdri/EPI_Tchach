@@ -40,9 +40,11 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
   <?php include ROOT_PATH . '/resources/views/partials/theme-head.php'; ?>
   <style>
     .binomage-container {
-      max-width: 1180px;
-      margin: 1.5rem auto 3rem;
+      width: 100%;
+      max-width: none;
+      margin: 0 auto 3rem;
       padding: 0 1.25rem;
+      box-sizing: border-box;
     }
     .binomage-hero {
       background: linear-gradient(135deg, #065f46 0%, #0d9488 100%);

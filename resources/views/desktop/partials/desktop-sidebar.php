@@ -72,6 +72,9 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
       <span class="traffic-dot dot-green" title="Agrandir"></span>
     </div>
     <span class="sidebar-version-tag">EPI Tchach</span>
+    <button type="button" class="sidebar-collapse-btn" data-sidebar-toggle aria-label="Réduire le menu latéral" aria-expanded="true" title="Réduire le menu latéral">
+      <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+    </button>
   </div>
 
   <!-- 2. Carte Profil Utilisateur -->
@@ -100,25 +103,25 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
     </div>
     <nav class="sidebar-nav-menu">
       <!-- 1. Fil public / Salon -->
-      <a href="<?= htmlspecialchars($base) ?>/salon" class="sidebar-nav-item <?= $activeNav === 'salon' ? 'is-active' : '' ?>">
+      <a href="<?= htmlspecialchars($base) ?>/salon" class="sidebar-nav-item <?= $activeNav === 'salon' ? 'is-active' : '' ?>" title="Fil public / Salon">
         <span class="material-symbols-outlined sidebar-nav-icon">grid_view</span>
         <span class="sidebar-nav-label">Fil public / Salon</span>
       </a>
 
       <!-- 2. Mes Espaces & Zones -->
-      <a href="<?= htmlspecialchars($base) ?>/salon?view=zones" class="sidebar-nav-item <?= $activeNav === 'zones' ? 'is-active' : '' ?>">
+      <a href="<?= htmlspecialchars($base) ?>/salon?view=zones" class="sidebar-nav-item <?= $activeNav === 'zones' ? 'is-active' : '' ?>" title="Mes Zones & Salons">
         <span class="material-symbols-outlined sidebar-nav-icon">folder_open</span>
         <span class="sidebar-nav-label">Mes Zones & Salons</span>
       </a>
 
       <!-- 3. Binômage & Mentorat -->
-      <a href="<?= htmlspecialchars($base) ?>/binomes" class="sidebar-nav-item <?= $activeNav === 'binomes' ? 'is-active' : '' ?>">
+      <a href="<?= htmlspecialchars($base) ?>/binomes" class="sidebar-nav-item <?= $activeNav === 'binomes' ? 'is-active' : '' ?>" title="Binômage & Mentorat">
         <span class="material-symbols-outlined sidebar-nav-icon">school</span>
         <span class="sidebar-nav-label">Binômage & Mentorat</span>
       </a>
 
       <!-- 4. Messagerie Privée -->
-      <a href="<?= htmlspecialchars($base) ?>/messages" class="sidebar-nav-item <?= $activeNav === 'messages' ? 'is-active' : '' ?>">
+      <a href="<?= htmlspecialchars($base) ?>/messages" class="sidebar-nav-item <?= $activeNav === 'messages' ? 'is-active' : '' ?>" title="Messagerie">
         <span class="material-symbols-outlined sidebar-nav-icon">chat_bubble_outline</span>
         <span class="sidebar-nav-label">Messagerie</span>
         <?php if ($unreadMessagesCount > 0): ?>
@@ -127,7 +130,7 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
       </a>
 
       <!-- 5. Notifications -->
-      <a href="<?= htmlspecialchars($base) ?>/notifications" class="sidebar-nav-item <?= $activeNav === 'notifications' ? 'is-active' : '' ?>">
+      <a href="<?= htmlspecialchars($base) ?>/notifications" class="sidebar-nav-item <?= $activeNav === 'notifications' ? 'is-active' : '' ?>" title="Notifications">
         <span class="material-symbols-outlined sidebar-nav-icon">notifications</span>
         <span class="sidebar-nav-label">Notifications</span>
         <?php if ($unreadCount > 0): ?>
@@ -136,7 +139,7 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
       </a>
 
       <!-- 6. Amis & Entraide -->
-      <a href="<?= htmlspecialchars($base) ?>/amis" class="sidebar-nav-item <?= $activeNav === 'amis' ? 'is-active' : '' ?>">
+      <a href="<?= htmlspecialchars($base) ?>/amis" class="sidebar-nav-item <?= $activeNav === 'amis' ? 'is-active' : '' ?>" title="Amis & Entraide">
         <span class="material-symbols-outlined sidebar-nav-icon">diversity_3</span>
         <span class="sidebar-nav-label">Amis & Entraide</span>
       </a>
@@ -242,3 +245,27 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
   </div>
 
 </aside>
+<script>
+  (() => {
+    const sidebar = document.getElementById('campusUnifiedSidebar');
+    const toggle = sidebar?.querySelector('[data-sidebar-toggle]');
+    if (!sidebar || !toggle) return;
+
+    const storageKey = 'epi-campus-sidebar-collapsed';
+    const setCollapsed = (collapsed) => {
+      sidebar.classList.toggle('is-collapsed', collapsed);
+      document.body.classList.toggle('campus-sidebar-collapsed', collapsed);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.setAttribute('aria-label', collapsed ? 'Développer le menu latéral' : 'Réduire le menu latéral');
+      toggle.title = collapsed ? 'Développer le menu latéral' : 'Réduire le menu latéral';
+      toggle.querySelector('.material-symbols-outlined').textContent = collapsed ? 'chevron_right' : 'chevron_left';
+    };
+
+    setCollapsed(localStorage.getItem(storageKey) === 'true');
+    toggle.addEventListener('click', () => {
+      const collapsed = !sidebar.classList.contains('is-collapsed');
+      localStorage.setItem(storageKey, String(collapsed));
+      setCollapsed(collapsed);
+    });
+  })();
+</script>

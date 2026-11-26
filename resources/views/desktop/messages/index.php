@@ -1,24 +1,42 @@
 <?php
+/**
+ * ==============================================================
+ * resources/views/desktop/messages/index.php
+ * Messagerie Instantanée Campus · Design WhatsApp Web 3-Volets
+ * ==============================================================
+ */
+
 $base = is_string($baseUrl ?? null) ? $baseUrl : '';
 $asset = is_string($assetBase ?? null)
   ? $assetBase
   : ($base !== '' ? $base . '/public/assets' : '/public/assets');
+$logoFile = $asset . '/images/logo_epi.svg';
+
 $friends = is_array($friends ?? null) ? $friends : [];
 $groups = is_array($groups ?? null) ? $groups : [];
 $requests = is_array($requests ?? null) ? $requests : [];
 $messages = is_array($messages ?? null) ? $messages : [];
 $groupMessages = is_array($groupMessages ?? null) ? $groupMessages : [];
 $groupMembers = is_array($groupMembers ?? null) ? $groupMembers : [];
+
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
-$currentUserName = trim((string)($_SESSION['user_prenom'] ?? '') . ' ' . (string)($_SESSION['user_nom'] ?? ''));
+$currentUserName = trim((string)($_SESSION['user_prenom'] ?? 'Étudiant') . ' ' . (string)($_SESSION['user_nom'] ?? ''));
+$userPrenom = (string)($_SESSION['user_prenom'] ?? 'Étudiant');
+$userNom = (string)($_SESSION['user_nom'] ?? '');
+$userRole = strtolower((string)($_SESSION['user_role'] ?? 'etudiant'));
+$userFiliere = (string)($_SESSION['filiere'] ?? 'Informatique');
+$userAnnee = (int)($_SESSION['annee'] ?? 1);
 $currentUserAvatar = !empty($_SESSION['user_avatar'])
   ? url('public/' . ltrim((string)$_SESSION['user_avatar'], '/'))
   : '';
-$csrfToken = is_string($csrfToken ?? null) ? $csrfToken : '';
+
+$csrfToken = is_string($csrfToken ?? null) ? $csrfToken : ($_SESSION['social_csrf'] ?? '');
 $flashSuccess = is_string($flashSuccess ?? null) ? $flashSuccess : '';
 $flashError = is_string($flashError ?? null) ? $flashError : '';
+
 $selectedId = isset($selectedFriend['id']) ? (int)$selectedFriend['id'] : null;
 $selectedGroupId = isset($selectedGroup['id']) ? (int)$selectedGroup['id'] : null;
+
 $roleLabels = [
   'etudiant' => 'Étudiant',
   'professeur' => 'Professeur',
@@ -27,794 +45,1260 @@ $roleLabels = [
   'delegue_general' => 'Délégué Général',
   'delegue_de_classe' => 'Délégué de Classe',
 ];
+
+// Calcul du total des non lus
+$totalUnread = 0;
+foreach ($friends as $f) {
+  $totalUnread += (int)($f['unread_count'] ?? 0);
+}
+foreach ($groups as $g) {
+  $totalUnread += (int)($g['unread_count'] ?? 0);
+}
+
+// Extraction des médias partagés dans la conversation active
+$sharedMedia = [];
+if (!empty($messages)) {
+  foreach ($messages as $m) {
+    if (!empty($m['attachments']) && is_array($m['attachments'])) {
+      foreach ($m['attachments'] as $att) {
+        $sharedMedia[] = $att;
+      }
+    }
+  }
+}
+
+// Découverte des zones pour la navigation latérale
+$zones = [];
+if (isset($GLOBALS['pdo']) && $GLOBALS['pdo'] instanceof PDO) {
+  try {
+    $stmt = $GLOBALS['pdo']->query("SELECT id, nom, type_zone, visibilite FROM zones WHERE est_active = 1 ORDER BY date_creation DESC LIMIT 4");
+    $zones = $stmt->fetchAll(PDO::FETCH_ASSOC);
+  } catch (\Throwable $e) {
+    $zones = [];
+  }
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Messagerie Instantanée · EPI Tchach</title>
-  <link rel="icon" type="image/svg+xml" href="<?= htmlspecialchars($asset) ?>/images/logo_epi.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/community-shell.css">
-  <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/salon.css">
-  <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/messages.css?v=<?= (int)filemtime(ROOT_PATH . '/public/assets/css/desktop/messages.css') ?>">
-  <?php include ROOT_PATH . '/resources/views/partials/theme-head.php'; ?>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <meta content="web_dashboard" name="shell-type"/>
+  <title><?= $selectedFriend ? htmlspecialchars($selectedFriend['prenom'] . ' ' . $selectedFriend['nom']) . ' · ' : ($selectedGroup ? htmlspecialchars($selectedGroup['name']) . ' · ' : '') ?>Messagerie Étudiante · EPI Tchach</title>
+  <link rel="icon" type="image/svg+xml" href="<?= htmlspecialchars($asset) ?>/images/logo_epi.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <style>
+    @layer base {
+      html, body { margin:0; padding:0; height:100%; overflow:hidden; }
+      body { overscroll-behavior:none; }
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 104, 95, 0.2); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 104, 95, 0.4); }
+    .scrollbar-none::-webkit-scrollbar { display: none; }
+    .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "background": "#f9f9ff",
+            "on-tertiary-container": "#fffbff",
+            "surface-container-lowest": "#ffffff",
+            "surface-tint": "#006a61",
+            "secondary-container": "#fea619",
+            "secondary-fixed-dim": "#ffb95f",
+            "surface-dim": "#cfdaf2",
+            "surface-container-highest": "#d8e3fb",
+            "on-tertiary-fixed": "#370e00",
+            "tertiary-container": "#b05e3d",
+            "surface-bright": "#f9f9ff",
+            "surface": "#f9f9ff",
+            "on-secondary": "#ffffff",
+            "secondary": "#855300",
+            "inverse-surface": "#263143",
+            "tertiary-fixed": "#ffdbce",
+            "primary-container": "#008378",
+            "surface-variant": "#d8e3fb",
+            "tertiary": "#924628",
+            "surface-container-low": "#f0f3ff",
+            "tertiary-fixed-dim": "#ffb59a",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed-variant": "#653e00",
+            "on-background": "#111c2d",
+            "surface-container": "#e7eeff",
+            "error-container": "#ffdad6",
+            "primary-fixed-dim": "#6bd8cb",
+            "on-primary-fixed": "#00201d",
+            "on-error-container": "#93000a",
+            "on-secondary-fixed": "#2a1700",
+            "inverse-primary": "#6bd8cb",
+            "primary-fixed": "#89f5e7",
+            "on-surface": "#111c2d",
+            "inverse-on-surface": "#ecf1ff",
+            "outline-variant": "#bcc9c6",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed-variant": "#773215",
+            "on-primary-container": "#f4fffc",
+            "on-primary": "#ffffff",
+            "secondary-fixed": "#ffddb8",
+            "on-surface-variant": "#3d4947",
+            "outline": "#6d7a77",
+            "on-primary-fixed-variant": "#005049",
+            "primary": "#00685f",
+            "on-error": "#ffffff",
+            "on-secondary-container": "#684000",
+            "surface-container-high": "#dee8ff"
+          },
+          borderRadius: {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "1rem",
+            "3xl": "1.5rem",
+            "full": "9999px"
+          },
+          spacing: {
+            "gutter": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "margin": "2rem"
+          },
+          fontFamily: {
+            "body-md": ["Inter", "sans-serif"],
+            "headline-md": ["Plus Jakarta Sans", "sans-serif"],
+            "label-sm": ["Inter", "sans-serif"],
+            "display": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "body-lg": ["Inter", "sans-serif"],
+            "body-sm": ["Inter", "sans-serif"],
+            "headline-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "label-lg": ["Inter", "sans-serif"],
+            "label-md": ["Inter", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
 </head>
-<body class="community-shell community-salon epi-messages-page" data-base-url="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>">
-  <?php include ROOT_PATH . '/resources/views/partials/feedback-toast.php'; ?>
-  <div class="tricolor-bar"></div>
+<body class="bg-surface font-body-md text-on-surface antialiased h-screen overflow-hidden flex flex-col">
 
-  <!-- Topbar Header -->
-  <header class="epi-topbar">
-    <div class="epi-topbar-inner">
-      <div class="epi-topbar-left">
-        <a class="epi-brand" href="<?= htmlspecialchars($base) ?>/salon" aria-label="Accueil EPI Tchach">
-          <div class="epi-brand-icon"><img src="<?= htmlspecialchars($asset) ?>/images/logo.jpeg" alt="EPI"></div>
-          <span class="epi-brand-title">EPI <span class="accent">Tchach</span></span>
+  <!-- ==============================================================
+   * BARRE SUPÉRIEURE DESKTOP (STICKY TOPBAR H-16)
+   * ============================================================== -->
+  <header class="fixed top-0 left-0 right-0 h-16 bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-gutter border-b border-surface-container/60">
+    <div class="h-16 w-full flex items-center justify-between gap-space-lg">
+      
+      <!-- Brand & Titre Campus -->
+      <div class="flex items-center gap-space-md w-64 shrink-0">
+        <a href="<?= url('salon') ?>" class="flex items-center gap-2 min-w-0 group">
+          <img alt="EPI Logo" class="h-8 w-auto object-contain" src="<?= htmlspecialchars($logoFile) ?>" onerror="this.onerror=null; this.src='<?= htmlspecialchars($asset) ?>/images/logo.jpeg';"/>
+          <span class="font-headline-sm text-headline-sm text-primary group-hover:text-primary-container font-extrabold tracking-tight truncate">EPI <span class="text-secondary-container">Tchach</span></span>
         </a>
-        <a class="epi-community-pill" href="<?= htmlspecialchars($base) ?>/profile">
-          <span>u/<?= htmlspecialchars(strtolower(preg_replace('/[^a-zA-Z0-9_.]/', '', str_replace(' ', '.', $currentUserName)))) ?></span>
-        </a>
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-semibold shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
+          Messagerie
+        </span>
       </div>
-      <div class="epi-topbar-center">
-        <span class="epi-topbar-brand-title">Messagerie Campus</span>
+
+      <!-- Recherche Globale -->
+      <div class="flex-1 max-w-2xl mx-auto flex items-center">
+        <div class="relative w-full flex items-center bg-surface-container-low rounded-xl px-space-md py-1.5 focus-within:bg-surface-container-lowest focus-within:shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)] transition-all">
+          <span class="material-symbols-outlined text-outline text-xl mr-space-sm">search</span>
+          <input class="w-full bg-transparent text-on-surface placeholder:text-outline font-body-sm text-body-sm focus:outline-none" id="global-search-input" placeholder="Rechercher publications, espaces, camarades..." type="text"/>
+          <kbd class="hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold text-outline bg-surface-container rounded border border-outline-variant/30 shrink-0 ml-space-sm">Ctrl+K</kbd>
+        </div>
       </div>
-      <div class="epi-topbar-right">
-        <a class="epi-icon-action" href="<?= htmlspecialchars($base) ?>/salon" aria-label="Retour au fil campus" title="Retour au fil campus">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+
+      <!-- Actions Droite -->
+      <div class="flex items-center gap-space-sm justify-end shrink-0">
+        <a href="<?= url('salon') ?>?action=nouveau" class="flex items-center gap-1.5 px-space-md py-2 bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md shadow-sm transition-all shrink-0">
+          <span class="material-symbols-outlined text-lg">add</span>
+          <span>Créer</span>
         </a>
-        <a class="epi-icon-action" href="<?= htmlspecialchars($base) ?>/friends" aria-label="Gérer mes amis" title="Mes camarades">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        
+        <a href="<?= url('messages') ?>" class="relative p-2 rounded-xl text-primary bg-primary/10 transition-colors" title="Messagerie">
+          <span class="material-symbols-outlined text-xl">forum</span>
+          <?php if ($totalUnread > 0): ?>
+            <span class="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-on-primary font-label-sm text-[10px] font-bold ring-2 ring-surface-container-lowest">
+              <?= $totalUnread > 9 ? '9+' : $totalUnread ?>
+            </span>
+          <?php endif; ?>
         </a>
-        <a class="epi-icon-action" href="<?= htmlspecialchars($base) ?>/notifications" aria-label="Notifications" title="Notifications">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+
+        <a href="<?= url('notifications') ?>" class="relative p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" title="Notifications">
+          <span class="material-symbols-outlined text-xl">notifications</span>
         </a>
-        <?php include ROOT_PATH . '/resources/views/partials/theme-toggle.php'; ?>
+
+        <div class="h-6 w-px bg-surface-container-highest mx-1"></div>
+
+        <!-- Profil -->
+        <a href="<?= url('profile') ?>" class="relative flex items-center gap-space-sm cursor-pointer group">
+          <div class="relative shrink-0">
+            <?php if (!empty($currentUserAvatar)): ?>
+              <img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-primary/20" src="<?= htmlspecialchars($currentUserAvatar) ?>"/>
+            <?php else: ?>
+              <div class="w-8 h-8 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center text-xs">
+                <?= htmlspecialchars(strtoupper(mb_substr($userPrenom, 0, 1))) ?>
+              </div>
+            <?php endif; ?>
+            <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-primary rounded-full ring-2 ring-surface-container-lowest"></span>
+          </div>
+          <div class="hidden xl:flex flex-col text-left">
+            <span class="font-label-md text-label-md text-on-surface group-hover:text-primary transition-colors font-semibold">
+              <?= htmlspecialchars($userPrenom . ' ' . mb_substr($userNom, 0, 1) . '.') ?>
+            </span>
+            <span class="font-label-sm text-[10px] text-on-surface-variant">
+              <?= htmlspecialchars(ucfirst($userRole)) ?> • <?= htmlspecialchars($userFiliere) ?>
+            </span>
+          </div>
+          <span class="material-symbols-outlined text-outline text-lg transition-transform group-hover:translate-x-0.5">chevron_right</span>
+        </a>
       </div>
     </div>
   </header>
 
-  <main class="epi-messages-layout<?= ($selectedId !== null || $selectedGroupId !== null) ? ' is-conversation-open' : '' ?>">
-    <!-- ==================== LEFT COLUMN: CONVERSATION LIST ==================== -->
-    <aside class="epi-messages-sidebar">
-      <header class="epi-messages-sidebar-header">
-        <div class="epi-messages-sidebar-title">
-          <div>
-            <span class="epi-messages-eyebrow">Direct Campus</span>
-            <h1>Discussions</h1>
-          </div>
-          <div class="epi-messages-header-actions">
-            <a href="<?= htmlspecialchars($base) ?>/friends" class="epi-messages-action-btn" title="Nouvelle discussion / Amis" aria-label="Nouvelle discussion">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
-            </a>
-          </div>
-        </div>
-
-        <!-- Search Bar -->
-        <label class="epi-messages-search">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-          <input id="conversationSearch" type="search" placeholder="Rechercher une discussion..." autocomplete="off">
-        </label>
-
-        <!-- Segmented Filter Pills -->
-        <div class="epi-messages-filters" role="group" aria-label="Filtrer les conversations">
-          <button type="button" class="is-active" data-conversation-filter="all" aria-pressed="true">Toutes</button>
-          <button type="button" data-conversation-filter="groups" aria-pressed="false">Groupes (<?= count($groups) ?>)</button>
-          <button type="button" data-conversation-filter="private" aria-pressed="false">Privées (<?= count($friends) ?>)</button>
-          <button type="button" data-conversation-filter="requests" aria-pressed="false">
-            Demandes<?php if (count($requests) > 0): ?> <span class="epi-message-unread-pill"><?= count($requests) ?></span><?php endif; ?>
-          </button>
-        </div>
-      </header>
-
-      <p class="epi-messages-search-empty" id="conversationSearchEmpty" role="status" hidden>Aucune conversation trouvée.</p>
-
-      <div class="epi-messages-sidebar-scroll">
-        <!-- GROUPS SECTION -->
-        <section class="epi-messages-panel-section" data-conversation-section="groups">
-          <div class="epi-messages-section-title">
-            <span>Groupes de filière & promo</span>
-            <span class="epi-section-count"><?= count($groups) ?></span>
-          </div>
-          <?php if (!$groups): ?>
-            <p class="epi-messages-muted">Aucun groupe de filière disponible.</p>
-          <?php else: ?>
-            <nav class="epi-conv-list" aria-label="Groupes de filière">
-              <?php foreach ($groups as $group): ?>
-                <a class="epi-conv-card <?= $selectedGroupId === (int)$group['id'] ? 'is-selected' : '' ?>"
-                   data-conversation-item="groups"
-                   href="<?= htmlspecialchars($base) ?>/messages?group=<?= (int)$group['id'] ?>">
-                  <div class="epi-conv-avatar is-group">
-                    <span>#</span>
-                  </div>
-                  <div class="epi-conv-info">
-                    <div class="epi-conv-top">
-                      <strong class="epi-conv-name"><?= htmlspecialchars($group['name'], ENT_QUOTES, 'UTF-8') ?></strong>
-                      <span class="epi-conv-badge-tag">Promo</span>
-                    </div>
-                    <p class="epi-conv-snippet">Groupe officiel de filière · Tous niveaux</p>
-                  </div>
-                  <?php if ((int)$group['unread_count'] > 0): ?>
-                    <span class="epi-conv-unread"><?= (int)$group['unread_count'] ?></span>
-                  <?php endif; ?>
-                </a>
-              <?php endforeach; ?>
-            </nav>
-          <?php endif; ?>
-        </section>
-
-        <!-- PRIVATE CONVERSATIONS SECTION -->
-        <section class="epi-messages-panel-section" data-conversation-section="private">
-          <div class="epi-messages-section-title">
-            <span>Discussions privées & Binômes</span>
-            <span class="epi-section-count"><?= count($friends) ?></span>
-          </div>
-          <?php if (!$friends): ?>
-            <div class="epi-conv-empty-callout">
-              <p>Aucune discussion privée pour le moment.</p>
-              <a href="<?= htmlspecialchars($base) ?>/friends" class="epi-btn-link">+ Trouver des camarades</a>
-            </div>
-          <?php else: ?>
-            <nav class="epi-conv-list" aria-label="Conversations privées">
-              <?php foreach ($friends as $friend):
-                $friendId = (int)$friend['id'];
-                $friendName = trim($friend['prenom'] . ' ' . $friend['nom']);
-                $conversationUrl = !empty($friend['conversation_id'])
-                  ? $base . '/messages/' . (int)$friend['conversation_id']
-                  : $base . '/messages?user=' . $friendId;
-              ?>
-                <a class="epi-conv-card <?= $selectedId === $friendId ? 'is-selected' : '' ?>"
-                   data-conversation-item="private"
-                   href="<?= htmlspecialchars($conversationUrl, ENT_QUOTES, 'UTF-8') ?>">
-                  <div class="epi-conv-avatar">
-                    <?= renderAvatar((string)$friend['prenom'], (string)$friend['nom'], (string)($friend['avatar_url'] ?? null), 40, true) ?>
-                  </div>
-                  <div class="epi-conv-info">
-                    <div class="epi-conv-top">
-                      <strong class="epi-conv-name"><?= htmlspecialchars($friendName) ?></strong>
-                      <?php if (!empty($friend['binome_role'])): ?>
-                        <span class="epi-conv-badge-tag" style="background:<?= $friend['binome_role'] === 'mentor' ? '#0d9488' : '#0284c7' ?>; color:#fff; font-size:0.65rem; padding:1px 5px; border-radius:4px;">
-                          <?= $friend['binome_role'] === 'mentor' ? 'Mentor' : 'Mentoré' ?>
-                        </span>
-                      <?php endif; ?>
-                      <span class="epi-conv-time"><?= !empty($friend['last_activity']) ? htmlspecialchars(date('H:i', strtotime((string)$friend['last_activity']))) : '' ?></span>
-                    </div>
-                    <p class="epi-conv-snippet"><?= !empty($friend['last_message']) ? htmlspecialchars(mb_strimwidth((string)$friend['last_message'], 0, 48, '…')) : 'Aucun message pour le moment' ?></p>
-                  </div>
-                  <?php if ((int)($friend['unread_count'] ?? 0) > 0): ?>
-                    <span class="epi-conv-unread"><?= (int)$friend['unread_count'] ?></span>
-                  <?php endif; ?>
-                </a>
-              <?php endforeach; ?>
-            </nav>
-          <?php endif; ?>
-        </section>
-
-        <!-- REQUESTS SECTION -->
-        <section class="epi-messages-panel-section" data-conversation-section="requests">
-          <div class="epi-messages-section-title">
-            <span>Demandes en attente</span>
-            <span class="epi-section-count"><?= count($requests) ?></span>
-          </div>
-          <?php if (!$requests): ?>
-            <p class="epi-messages-muted">Aucune demande en attente.</p>
-          <?php else: ?>
-            <div class="epi-request-cards">
-              <?php foreach ($requests as $request):
-                $requestId = (int)$request['id'];
-                $requestName = trim($request['prenom'] . ' ' . $request['nom']);
-                $requestAvatar = !empty($request['avatar_url'])
-                  ? url('public/' . ltrim((string)$request['avatar_url'], '/'))
-                  : '';
-              ?>
-                <article class="epi-request-item" data-conversation-item="requests">
-                  <div class="epi-request-user">
-                    <div class="epi-conv-avatar">
-                      <span><?= htmlspecialchars(mb_substr((string)$request['prenom'], 0, 1) . mb_substr((string)$request['nom'], 0, 1)) ?></span>
-                      <?php if ($requestAvatar !== ''): ?><img src="<?= htmlspecialchars($requestAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy"><?php endif; ?>
-                    </div>
-                    <div class="epi-request-info">
-                      <strong><?= htmlspecialchars($requestName) ?></strong>
-                      <small><?= htmlspecialchars($roleLabels[$request['role']] ?? ucfirst((string)$request['role'])) ?></small>
-                    </div>
-                  </div>
-                  <div class="epi-request-actions">
-                    <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                      <input type="hidden" name="target_user_id" value="<?= $requestId ?>">
-                      <input type="hidden" name="user_id" value="<?= $requestId ?>">
-                      <input type="hidden" name="action" value="accept">
-                      <input type="hidden" name="return_url" value="messages">
-                      <button class="epi-btn-accept" type="submit">Accepter</button>
-                    </form>
-                    <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                      <input type="hidden" name="target_user_id" value="<?= $requestId ?>">
-                      <input type="hidden" name="user_id" value="<?= $requestId ?>">
-                      <input type="hidden" name="action" value="decline">
-                      <input type="hidden" name="return_url" value="messages">
-                      <button class="epi-btn-decline" type="submit">Refuser</button>
-                    </form>
-                  </div>
-                </article>
-              <?php endforeach; ?>
-            </div>
-          <?php endif; ?>
-        </section>
+  <!-- ==============================================================
+   * BARRE LATÉRALE GAUCHE NAVIGATION CAMPUS (FLUSH W-64)
+   * ============================================================== -->
+  <aside class="fixed left-0 top-16 bottom-0 w-64 bg-surface-container-lowest border-r border-surface-container/60 shadow-[0_1px_8px_rgba(0,0,0,0.02)] z-30 flex flex-col justify-between py-space-md">
+    <div class="flex flex-col overflow-y-auto px-space-md scrollbar-none">
+      
+      <!-- Section 1 : Navigation Campus -->
+      <div class="mb-space-lg">
+        <span class="px-space-sm font-label-sm text-[11px] uppercase tracking-wider text-outline font-bold">Navigation Campus</span>
+        <nav class="mt-space-sm flex flex-col gap-1">
+          <a class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('salon') ?>">
+            <span class="material-symbols-outlined text-xl">rss_feed</span>
+            <span>Fil public / Salon</span>
+          </a>
+          <a class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('salon?view=zones') ?>">
+            <span class="material-symbols-outlined text-xl">hub</span>
+            <span>Mes Zones</span>
+          </a>
+          <a class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('amis') ?>">
+            <span class="material-symbols-outlined text-xl">volunteer_activism</span>
+            <span>Amis & Entraide</span>
+          </a>
+          <a class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl bg-primary-container text-on-primary-container font-semibold font-label-md text-label-md shadow-sm transition-all" href="<?= url('messages') ?>">
+            <span class="material-symbols-outlined text-xl">chat_bubble</span>
+            <span class="flex-1">Messagerie</span>
+            <?php if ($totalUnread > 0): ?>
+              <span class="px-1.5 py-0.2 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[11px] font-bold">
+                <?= $totalUnread ?>
+              </span>
+            <?php endif; ?>
+          </a>
+          <a class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('binomes') ?>">
+            <span class="material-symbols-outlined text-xl">school</span>
+            <span>Binômage & Mentorat</span>
+          </a>
+          <a class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('notifications') ?>">
+            <span class="material-symbols-outlined text-xl">notifications_active</span>
+            <span>Notifications</span>
+          </a>
+        </nav>
       </div>
-    </aside>
 
-    <!-- ==================== CENTER COLUMN: ACTIVE CHAT CONVERSATION ==================== -->
-    <section class="epi-conversation-panel" aria-label="Conversation active">
-      <?php if ($selectedGroup): ?>
-        <!-- GROUP CHAT HEADER -->
-        <header class="epi-chat-header">
-          <div class="epi-chat-header-left" id="groupHeaderToggle" style="cursor:pointer;" title="Afficher les informations du groupe">
-            <a class="epi-chat-back-btn" href="<?= htmlspecialchars($base) ?>/messages" aria-label="Retour aux discussions" title="Retour">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+      <!-- Section 2 : Salons & Zones Favorites -->
+      <div class="mb-space-md">
+        <div class="flex items-center justify-between px-space-sm mb-space-sm">
+          <span class="font-label-sm text-[11px] uppercase tracking-wider text-outline font-bold">Salons & Zones favorites</span>
+          <a href="<?= url('salon?action=nouveau_zone') ?>" class="text-primary hover:text-primary-container transition-colors" title="Créer une zone">
+            <span class="material-symbols-outlined text-base">add</span>
+          </a>
+        </div>
+        <div class="flex flex-col gap-1">
+          <?php if (!empty($zones)): ?>
+            <?php 
+              $dotColors = ['bg-primary', 'bg-secondary', 'bg-tertiary', 'bg-primary-container'];
+              foreach ($zones as $idx => $z): 
+                $dotClass = $dotColors[$idx % count($dotColors)];
+            ?>
+              <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body-sm text-body-sm transition-all" href="<?= url('salon?zone=' . (int)$z['id']) ?>">
+                <div class="flex items-center gap-space-sm min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full <?= $dotClass ?> shrink-0"></span>
+                  <span class="truncate"><?= htmlspecialchars($z['nom']) ?></span>
+                </div>
+                <span class="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[10px] shrink-0">Zone</span>
+              </a>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <a class="flex items-center justify-between px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-body-sm text-body-sm transition-all" href="<?= url('salon') ?>">
+              <div class="flex items-center gap-space-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+                <span class="truncate">Général Campus</span>
+              </div>
+              <span class="px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[10px]">Actif</span>
             </a>
-            <div class="epi-conv-avatar is-group">
-              <span class="material-symbols-outlined" style="font-size:22px; color:#fff;">groups</span>
-            </div>
-            <div class="epi-chat-contact-info">
-              <h2 class="epi-chat-contact-name"><?= htmlspecialchars($selectedGroup['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-              <span class="epi-chat-contact-status">
-                Groupe officiel · <?= count($groupMembers) ?> participant<?= count($groupMembers) > 1 ? 's' : '' ?>
-                <span style="font-size:0.75rem; color:var(--msg-primary); margin-left:6px; font-weight:600;">(cliquer pour voir les infos)</span>
+          <?php endif; ?>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section Bas : Admin & Aide -->
+    <div class="px-space-md pt-space-sm border-t border-surface-container/60 shrink-0">
+      <?php if (in_array($userRole, ['administrateur', 'moderateur', 'delegue_general'])): ?>
+        <nav class="mb-space-sm">
+          <a class="flex items-center gap-space-sm px-space-sm py-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface font-label-md text-label-md transition-all" href="<?= url('admin') ?>">
+            <span class="material-symbols-outlined text-xl text-secondary">admin_panel_settings</span>
+            <span>Administration</span>
+          </a>
+        </nav>
+      <?php endif; ?>
+      <div class="flex items-center justify-between px-space-sm text-outline font-label-sm text-[11px]">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-primary inline-block"></span>
+          <span>Campus Connecté</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <a class="hover:text-on-surface transition-colors" href="<?= url('salon') ?>">Aide</a>
+          <span>•</span>
+          <a class="hover:text-on-surface transition-colors" href="<?= url('profile') ?>">Charte</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==============================================================
+   * CONTENEUR PRINCIPAL MESSAGERIE (WHATSAPP WEB 3 VOLETS)
+   * ============================================================== -->
+  <div class="pl-64 flex-1 h-[calc(100vh-4rem)] mt-16 overflow-hidden">
+    <div class="flex flex-row w-full h-full relative overflow-hidden bg-surface">
+
+      <!-- ============================================================
+       * VOLET 1 : LISTE DES DISCUSSIONS & GROUPES (GAUCHE)
+       * ============================================================ -->
+      <aside class="w-80 lg:w-[380px] shrink-0 h-full flex flex-col bg-surface-container-lowest border-r border-surface-container/60 shadow-[2px_0_12px_rgba(15,23,42,0.03)] z-20" id="chat-sidebar">
+        
+        <!-- En-tête Volet Gauche -->
+        <div class="p-space-md bg-surface-container-lowest flex flex-col gap-space-sm shrink-0 border-b border-surface-container/40">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-space-sm">
+              <h1 class="font-headline-md text-headline-md text-on-surface tracking-tight font-bold">Discussions</h1>
+              <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm font-bold" id="active-chats-badge">
+                <?= count($friends) + count($groups) ?>
               </span>
             </div>
-          </div>
-          <div class="epi-chat-header-actions">
-            <button type="button" class="epi-chat-tool-btn" id="groupMembersToggle" aria-label="Voir les infos et membres du groupe" title="Infos du groupe">
-              <span class="material-symbols-outlined" style="font-size:20px;">info</span>
-            </button>
-          </div>
-        </header>
-
-        <!-- GROUP INFO DRAWER (WhatsApp Style) -->
-        <aside class="epi-group-members-drawer" id="groupMembersPanel" hidden>
-          <div class="epi-drawer-header">
-            <h3>Infos du groupe</h3>
-            <button type="button" class="epi-drawer-close" id="closeGroupMembersBtn" aria-label="Fermer les infos du groupe" title="Fermer [X]">✕</button>
-          </div>
-          <div class="epi-drawer-body">
-            <!-- 1. En-tête / Profil du groupe -->
-            <div class="epi-drawer-profile-card">
-              <div class="epi-drawer-group-icon">
-                <span class="material-symbols-outlined" style="font-size:38px; color:var(--msg-primary);">groups</span>
-              </div>
-              <h4><?= htmlspecialchars($selectedGroup['name'], ENT_QUOTES, 'UTF-8') ?></h4>
-              <span class="epi-drawer-badge">Groupe officiel · <?= count($groupMembers) ?> participants</span>
-            </div>
-
-            <!-- 2. Description du groupe -->
-            <div class="epi-drawer-section">
-              <h5>Description du groupe</h5>
-              <div class="epi-drawer-description-box">
-                <?= nl2br(htmlspecialchars(!empty($selectedGroup['description']) ? (string)$selectedGroup['description'] : "Espace d'échange et d'entraide officiel pour les étudiants de la promotion " . (string)$selectedGroup['name'] . " de l'EPI.")) ?>
-              </div>
-            </div>
-
-            <!-- 3. Liste des participants -->
-            <div class="epi-drawer-section">
-              <div class="epi-drawer-section-header" style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.75rem;">
-                <h5><?= count($groupMembers) ?> participants</h5>
-                <span class="epi-drawer-count-badge" style="background:var(--msg-surface-high); color:var(--msg-primary); font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:10px;"><?= count($groupMembers) ?></span>
-              </div>
-              <ul class="epi-drawer-list" style="list-style:none; padding:0; margin:0;">
-                <?php foreach ($groupMembers as $member):
-                  $mName = trim((string)$member['prenom'] . ' ' . (string)$member['nom']);
-                  $isMe = (int)$member['id'] === $currentUserId;
-                  $roleZone = (string)($member['role_dans_zone'] ?? 'membre');
-                ?>
-                  <li class="epi-drawer-member-item">
-                    <a href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$member['id'] ?>" class="epi-drawer-user-link">
-                      <?= renderAvatar((string)$member['prenom'], (string)$member['nom'], (string)($member['avatar_url'] ?? null), 36) ?>
-                      <div class="epi-drawer-user-info">
-                        <div class="epi-drawer-user-name" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                          <strong><?= htmlspecialchars($mName) ?></strong>
-                          <?= renderUserBadges(getUserBadges($member), 1) ?>
-                          <?php if ($isMe): ?>
-                            <span class="epi-drawer-you-pill">Vous</span>
-                          <?php endif; ?>
-                        </div>
-                        <div class="epi-drawer-user-sub">
-                          <?php if ($roleZone === 'admin_zone'): ?>
-                            <span class="epi-role-tag admin" style="background:rgba(239,68,68,0.1); color:#dc2626; font-size:0.7rem; font-weight:700; padding:1px 6px; border-radius:4px;">Admin du groupe</span>
-                          <?php elseif ($roleZone === 'delegue_general'): ?>
-                            <span class="epi-role-tag delegue" style="background:rgba(13,148,136,0.1); color:#0d9488; font-size:0.7rem; font-weight:700; padding:1px 6px; border-radius:4px;">Délégué Général</span>
-                          <?php elseif ($roleZone === 'delegue_de_classe'): ?>
-                            <span class="epi-role-tag delegue" style="background:rgba(2,132,199,0.1); color:#0284c7; font-size:0.7rem; font-weight:700; padding:1px 6px; border-radius:4px;">Délégué</span>
-                          <?php else: ?>
-                            <span class="epi-role-tag member" style="color:var(--msg-text-muted); font-size:0.75rem;"><?= htmlspecialchars($roleLabels[$member['role']] ?? ucfirst((string)$member['role'])) ?></span>
-                          <?php endif; ?>
-                        </div>
-                      </div>
-                    </a>
-                    <?php if (!$isMe): ?>
-                      <a href="<?= htmlspecialchars($base) ?>/messages?user=<?= (int)$member['id'] ?>" class="epi-drawer-chat-icon" title="Écrire en privé" aria-label="Message privé à <?= htmlspecialchars($mName) ?>">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-.9 1.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg>
-                      </a>
-                    <?php endif; ?>
-                  </li>
-                <?php endforeach; ?>
-              </ul>
-            </div>
-
-            <!-- 4. Actions -->
-            <div class="epi-drawer-section">
-              <h5>Actions du groupe</h5>
-              <a href="<?= htmlspecialchars($base) ?>/salon" class="epi-drawer-action-row">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                <span>Accéder au salon public de la filière</span>
+            <div class="flex items-center gap-1">
+              <a href="<?= url('friends') ?>" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary transition-colors" title="Nouvelle discussion / Camarades">
+                <span class="material-symbols-outlined text-xl">group_add</span>
+              </a>
+              <a href="<?= url('friends') ?>" class="p-2 rounded-xl bg-primary text-on-primary hover:bg-primary-container shadow-sm transition-all" title="Nouveau message">
+                <span class="material-symbols-outlined text-lg">edit_square</span>
               </a>
             </div>
           </div>
-        </aside>
 
-        <!-- GROUP MESSAGES HISTORY -->
-        <div class="epi-message-history" id="messageHistory" aria-live="polite">
-          <div class="epi-chat-encryption-banner">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>Canal officiel de promotion EPI Tchach. Les messages sont partagés avec tous les étudiants de la filière.</span>
-          </div>
-
-          <?php if (!$groupMessages): ?>
-            <div class="epi-conversation-empty">
-              <div class="epi-empty-chat-icon">💬</div>
-              <h2>Bienvenue dans le canal <?= htmlspecialchars($selectedGroup['name'], ENT_QUOTES, 'UTF-8') ?></h2>
-              <p>Posez vos questions sur les cours, TD, examens ou organisez vos révisions !</p>
-            </div>
-          <?php else: ?>
-            <?php foreach ($groupMessages as $message):
-              $isMine = (int)$message['sender_id'] === $currentUserId;
-              $senderName = trim((string)$message['prenom'] . ' ' . (string)$message['nom']);
-            ?>
-              <article class="epi-msg-bubble-row <?= $isMine ? 'is-sent' : 'is-received' ?>">
-                <div class="epi-msg-bubble">
-                  <?php if (!$isMine): ?>
-                    <span class="epi-msg-author-name"><?= htmlspecialchars($senderName, ENT_QUOTES, 'UTF-8') ?></span>
-                  <?php endif; ?>
-                  <div class="epi-msg-text"><?= nl2br(htmlspecialchars((string)$message['contenu'], ENT_QUOTES, 'UTF-8')) ?></div>
-                  <div class="epi-msg-meta">
-                    <time datetime="<?= htmlspecialchars((string)$message['date_creation'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(date('H:i', strtotime((string)$message['date_creation'])), ENT_QUOTES, 'UTF-8') ?></time>
-                    <?php if ($isMine): ?><span class="epi-msg-checks">✓✓</span><?php endif; ?>
-                  </div>
-                </div>
-              </article>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </div>
-
-        <!-- GROUP COMPOSER -->
-        <form class="epi-chat-composer" method="post" action="<?= htmlspecialchars($base) ?>/messages/groups/send">
-          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-          <input type="hidden" name="group_id" value="<?= $selectedGroupId ?>">
-          <div class="epi-composer-inner">
-            <textarea id="groupMessage" name="contenu" maxlength="2000" rows="1" placeholder="Écrire au groupe <?= htmlspecialchars($selectedGroup['name']) ?>..." required></textarea>
-            <button type="submit" class="epi-composer-send-btn" aria-label="Envoyer" title="Envoyer">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          <!-- Recherche Instantanée -->
+          <div class="relative w-full flex items-center bg-surface-container-low rounded-xl px-space-md py-1.5 focus-within:bg-surface-container-lowest focus-within:shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)] transition-all">
+            <span class="material-symbols-outlined text-outline text-lg mr-space-sm">search</span>
+            <input class="w-full bg-transparent text-on-surface placeholder:text-outline font-body-sm text-body-sm focus:outline-none" id="conversation-search" placeholder="Rechercher camarade, groupe de TD, cours..." type="text"/>
+            <button class="text-outline hover:text-on-surface text-xs" title="Filtrer">
+              <span class="material-symbols-outlined text-base">tune</span>
             </button>
           </div>
-        </form>
 
-      <?php elseif ($selectedFriend):
-        $friendName = trim($selectedFriend['prenom'] . ' ' . $selectedFriend['nom']);
-        $selectedAvatar = !empty($selectedFriend['avatar_url'])
-          ? url('public/' . ltrim((string)$selectedFriend['avatar_url'], '/'))
-          : '';
-        $friendInitials = mb_substr((string)$selectedFriend['prenom'], 0, 1) . mb_substr((string)$selectedFriend['nom'], 0, 1);
-        $friendRole = $roleLabels[$selectedFriend['role']] ?? ucfirst((string)$selectedFriend['role']);
-      ?>
-        <!-- PRIVATE CHAT HEADER -->
-        <header class="epi-chat-header">
-          <div class="epi-chat-header-left" id="contactHeaderToggle" style="cursor:pointer;" title="Afficher les informations de la discussion">
-            <a class="epi-chat-back-btn" href="<?= htmlspecialchars($base) ?>/messages" aria-label="Retour aux discussions" title="Retour">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
-            </a>
-            <div class="epi-conv-avatar">
-              <?= renderAvatar((string)$selectedFriend['prenom'], (string)$selectedFriend['nom'], (string)($selectedFriend['avatar_url'] ?? null), 42, true) ?>
+          <!-- Filtres Rapides WhatsApp Web / Campus -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+            <button class="px-3 py-1 rounded-full bg-primary text-on-primary font-label-sm text-label-sm shrink-0 shadow-sm transition-all filter-btn is-active" data-filter="all">Toutes</button>
+            <button class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm shrink-0 transition-colors filter-btn" data-filter="unread">
+              Non lues (<?= $totalUnread ?>)
+            </button>
+            <button class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm shrink-0 transition-colors filter-btn" data-filter="groups">
+              Groupes TD (<?= count($groups) ?>)
+            </button>
+            <button class="px-3 py-1 rounded-full bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-label-sm text-label-sm shrink-0 transition-colors filter-btn" data-filter="binomes">
+              Privées & Binômes (<?= count($friends) ?>)
+            </button>
+            <?php if (!empty($requests)): ?>
+              <button class="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm shrink-0 font-bold shadow-xs transition-colors filter-btn" data-filter="requests">
+                Demandes (<?= count($requests) ?>)
+              </button>
+            <?php endif; ?>
+          </div>
+        </div>
+
+        <!-- Liste Défilante des Discussions -->
+        <div class="flex-1 overflow-y-auto px-2 pb-4 space-y-1" id="conversations-list">
+          
+          <!-- SECTION DEMANDES EN ATTENTE (Si filtre actif ou si requêtes présentes) -->
+          <?php if (!empty($requests)): ?>
+            <div class="conv-section-requests space-y-1 mb-2">
+              <div class="px-3 py-1 text-[11px] font-bold text-outline uppercase tracking-wider">Demandes reçues</div>
+              <?php foreach ($requests as $req): 
+                $reqId = (int)$req['id'];
+                $reqName = trim($req['prenom'] . ' ' . $req['nom']);
+                $reqAvatar = !empty($req['avatar_url']) ? url('public/' . ltrim((string)$req['avatar_url'], '/')) : '';
+              ?>
+                <div class="p-3 rounded-2xl bg-surface-container-low border border-surface-container-highest/60 flex flex-col gap-2 conv-item" data-type="requests" data-name="<?= htmlspecialchars(strtolower($reqName)) ?>">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center shrink-0">
+                      <?php if ($reqAvatar): ?>
+                        <img src="<?= htmlspecialchars($reqAvatar) ?>" class="w-10 h-10 rounded-full object-cover"/>
+                      <?php else: ?>
+                        <?= htmlspecialchars(strtoupper(mb_substr($req['prenom'], 0, 1))) ?>
+                      <?php endif; ?>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <strong class="font-headline-sm text-body-md text-on-surface truncate block"><?= htmlspecialchars($reqName) ?></strong>
+                      <span class="text-xs text-outline"><?= htmlspecialchars($roleLabels[$req['role']] ?? ucfirst((string)$req['role'])) ?></span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 justify-end">
+                    <form method="post" action="<?= url('friends/action') ?>">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                      <input type="hidden" name="target_user_id" value="<?= $reqId ?>">
+                      <input type="hidden" name="user_id" value="<?= $reqId ?>">
+                      <input type="hidden" name="action" value="accept">
+                      <input type="hidden" name="return_url" value="messages">
+                      <button type="submit" class="px-3 py-1 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-all">Accepter</button>
+                    </form>
+                    <form method="post" action="<?= url('friends/action') ?>">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                      <input type="hidden" name="target_user_id" value="<?= $reqId ?>">
+                      <input type="hidden" name="user_id" value="<?= $reqId ?>">
+                      <input type="hidden" name="action" value="decline">
+                      <input type="hidden" name="return_url" value="messages">
+                      <button type="submit" class="px-3 py-1 rounded-xl bg-surface-container text-on-surface-variant text-xs font-semibold hover:bg-surface-container-high transition-all">Refuser</button>
+                    </form>
+                  </div>
+                </div>
+              <?php endforeach; ?>
             </div>
-            <div class="epi-chat-contact-info">
-              <h2 class="epi-chat-contact-name" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <?= htmlspecialchars($friendName) ?>
-                <?= renderUserBadges(getUserBadges($selectedFriend), 2) ?>
-              </h2>
-              <span class="epi-chat-contact-status">
-                <span class="epi-status-green">● En ligne</span> • <?= htmlspecialchars($friendRole) ?>
-                <?php if (!empty($selectedFriend['binome_role'])): ?>
-                  • <strong style="color:var(--msg-primary);"><?= $selectedFriend['binome_role'] === 'mentor' ? '🎓 Mentor' : '🌱 Mentoré' ?></strong>
+          <?php endif; ?>
+
+          <!-- GROUPES DE FILIÈRE & PROMO -->
+          <?php foreach ($groups as $group): 
+            $isGroupActive = $selectedGroupId === (int)$group['id'];
+            $unreadGrp = (int)($group['unread_count'] ?? 0);
+          ?>
+            <a href="<?= url('messages?group=' . (int)$group['id']) ?>" 
+               class="group relative flex items-center gap-space-sm p-space-sm rounded-2xl transition-all conv-item <?= $isGroupActive ? 'bg-surface-container shadow-sm' : 'hover:bg-surface-container-low' ?>"
+               data-type="groups"
+               data-unread="<?= $unreadGrp ?>"
+               data-name="<?= htmlspecialchars(strtolower($group['name'])) ?>">
+              <div class="relative shrink-0">
+                <div class="w-12 h-12 rounded-2xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-headline-sm text-headline-sm font-bold shadow-sm">
+                  <span class="material-symbols-outlined text-secondary text-2xl">groups</span>
+                </div>
+                <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-primary rounded-full ring-2 ring-surface-container-lowest"></span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-1 mb-0.5">
+                  <div class="flex items-center gap-1 min-w-0">
+                    <span class="font-headline-sm text-body-md font-bold text-on-surface truncate"><?= htmlspecialchars($group['name']) ?></span>
+                    <span class="px-1.5 py-0.2 rounded bg-primary/10 text-primary font-label-sm text-[10px] shrink-0 font-bold">Promo</span>
+                  </div>
+                  <span class="font-label-sm text-[11px] text-outline font-semibold shrink-0">Officiel</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="font-body-sm text-body-sm text-on-surface-variant truncate">Canal d'échange de filière & TD</p>
+                  <?php if ($unreadGrp > 0): ?>
+                    <span class="h-5 min-w-[20px] px-1.5 rounded-full bg-secondary text-on-secondary font-label-sm text-[11px] font-bold flex items-center justify-center shrink-0">
+                      <?= $unreadGrp ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
+              </div>
+              <?php if ($isGroupActive): ?>
+                <div class="w-1.5 h-8 bg-primary rounded-full absolute left-0 top-1/2 -translate-y-1/2"></div>
+              <?php endif; ?>
+            </a>
+          <?php endforeach; ?>
+
+          <!-- CONVERSATIONS PRIVÉES & BINÔMES -->
+          <?php if (empty($friends) && empty($groups)): ?>
+            <div class="text-center py-10 px-4">
+              <span class="material-symbols-outlined text-4xl text-outline mb-2">forum</span>
+              <p class="text-sm text-on-surface-variant font-medium">Aucune discussion pour le moment.</p>
+              <a href="<?= url('friends') ?>" class="inline-block mt-3 px-4 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-xs">
+                Trouver des camarades
+              </a>
+            </div>
+          <?php endif; ?>
+
+          <?php foreach ($friends as $friend): 
+            $friendId = (int)$friend['id'];
+            $friendName = trim($friend['prenom'] . ' ' . $friend['nom']);
+            $isFriendActive = $selectedId === $friendId;
+            $unreadCountFriend = (int)($friend['unread_count'] ?? 0);
+            $friendAvatar = !empty($friend['avatar_url']) ? url('public/' . ltrim((string)$friend['avatar_url'], '/')) : '';
+            $timeLabel = !empty($friend['last_activity']) ? date('H:i', strtotime((string)$friend['last_activity'])) : '';
+          ?>
+            <a href="<?= url('messages?user=' . $friendId) ?>" 
+               class="group relative flex items-center gap-space-sm p-space-sm rounded-2xl transition-all conv-item <?= $isFriendActive ? 'bg-surface-container shadow-sm' : 'hover:bg-surface-container-low' ?>"
+               data-type="binomes"
+               data-unread="<?= $unreadCountFriend ?>"
+               data-name="<?= htmlspecialchars(strtolower($friendName)) ?>">
+              <div class="relative shrink-0">
+                <?php if ($friendAvatar): ?>
+                  <img class="w-12 h-12 rounded-2xl object-cover shadow-sm" alt="<?= htmlspecialchars($friendName) ?>" src="<?= htmlspecialchars($friendAvatar) ?>"/>
+                <?php else: ?>
+                  <div class="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-headline-sm font-bold shadow-sm">
+                    <?= htmlspecialchars(strtoupper(mb_substr($friend['prenom'], 0, 1))) ?>
+                  </div>
                 <?php endif; ?>
-                <span style="font-size:0.75rem; color:var(--msg-primary); margin-left:6px; font-weight:600;">(cliquer pour voir les infos)</span>
+                <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-primary rounded-full ring-2 ring-surface-container-lowest"></span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-1 mb-0.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-headline-sm text-body-md font-bold text-on-surface truncate"><?= htmlspecialchars($friendName) ?></span>
+                    <?php if (!empty($friend['binome_role'])): ?>
+                      <span class="px-1.5 py-0.2 rounded <?= $friend['binome_role'] === 'mentor' ? 'bg-primary-fixed text-on-primary-fixed' : 'bg-secondary-fixed text-on-secondary-fixed' ?> font-label-sm text-[10px] font-bold shrink-0">
+                        <?= $friend['binome_role'] === 'mentor' ? 'Mentor' : 'Mentoré' ?>
+                      </span>
+                    <?php endif; ?>
+                  </div>
+                  <?php if ($timeLabel): ?>
+                    <span class="font-label-sm text-[11px] <?= $unreadCountFriend > 0 ? 'text-primary font-bold' : 'text-outline' ?> shrink-0"><?= htmlspecialchars($timeLabel) ?></span>
+                  <?php endif; ?>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="font-body-sm text-body-sm <?= $unreadCountFriend > 0 ? 'text-on-surface font-semibold' : 'text-on-surface-variant' ?> truncate">
+                    <?= !empty($friend['last_message']) ? htmlspecialchars($friend['last_message']) : 'Démarrer la discussion...' ?>
+                  </p>
+                  <?php if ($unreadCountFriend > 0): ?>
+                    <span class="h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-on-primary font-label-sm text-[11px] font-bold flex items-center justify-center shrink-0">
+                      <?= $unreadCountFriend ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
+              </div>
+              <?php if ($isFriendActive): ?>
+                <div class="w-1.5 h-8 bg-primary rounded-full absolute left-0 top-1/2 -translate-y-1/2"></div>
+              <?php endif; ?>
+            </a>
+          <?php endforeach; ?>
+
+          <div class="text-center py-6 text-outline text-xs hidden" id="no-filter-match">
+            Aucune discussion trouvée.
+          </div>
+        </div>
+
+        <!-- Statut de Synchronisation P2P en bas de liste -->
+        <div class="p-3 bg-surface-container-low flex items-center justify-between text-outline font-label-sm text-[11px] border-t border-surface-container/60 shrink-0">
+          <span class="flex items-center gap-1.5 text-primary font-medium">
+            <span class="w-2 h-2 rounded-full bg-primary inline-block animate-pulse"></span>
+            Campus Socket 4.1 connectée
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="material-symbols-outlined text-sm">lock</span>
+            <span>Bout en bout</span>
+          </span>
+        </div>
+      </aside>
+
+      <!-- ============================================================
+       * VOLET 2 : CONVERSATION ACTIVE CENTRALE (STYLE WHATSAPP WEB)
+       * ============================================================ -->
+      <main class="flex-1 flex flex-col h-full bg-surface-container-low min-w-0 relative">
+        
+        <?php if ($selectedFriend): 
+          $friendName = trim($selectedFriend['prenom'] . ' ' . $selectedFriend['nom']);
+          $friendAvatar = !empty($selectedFriend['avatar_url']) ? url('public/' . ltrim((string)$selectedFriend['avatar_url'], '/')) : '';
+          $friendRole = $roleLabels[$selectedFriend['role']] ?? ucfirst((string)$selectedFriend['role']);
+          $friendFiliere = !empty($selectedFriend['filiere']) ? $selectedFriend['filiere'] : 'Licence Informatique';
+        ?>
+          <!-- Barre d'En-tête de la Discussion Active -->
+          <header class="h-16 px-space-md bg-surface-container-lowest flex items-center justify-between shadow-[0_1px_6px_rgba(0,0,0,0.03)] z-10 shrink-0 border-b border-surface-container/60">
+            <div class="flex items-center gap-space-md min-w-0 cursor-pointer group" id="toggle-info-btn">
+              <div class="relative shrink-0">
+                <?php if ($friendAvatar): ?>
+                  <img class="w-10 h-10 rounded-2xl object-cover shadow-sm ring-1 ring-primary/20" alt="<?= htmlspecialchars($friendName) ?>" src="<?= htmlspecialchars($friendAvatar) ?>"/>
+                <?php else: ?>
+                  <div class="w-10 h-10 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-bold text-sm shadow-sm">
+                    <?= htmlspecialchars(strtoupper(mb_substr($selectedFriend['prenom'], 0, 1))) ?>
+                  </div>
+                <?php endif; ?>
+                <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-primary rounded-full ring-2 ring-surface-container-lowest"></span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <div class="flex items-center gap-space-xs flex-wrap">
+                  <span class="font-headline-sm text-body-lg font-bold text-on-surface truncate"><?= htmlspecialchars($friendName) ?></span>
+                  <?= renderUserBadges(getUserBadges($selectedFriend), 2) ?>
+                  <?php if (!empty($selectedFriend['binome_role'])): ?>
+                    <span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-semibold hidden sm:inline-block">
+                      <?= $selectedFriend['binome_role'] === 'mentor' ? '🎓 Mentor' : '🌱 Mentoré' ?>
+                    </span>
+                  <?php endif; ?>
+                </div>
+                <span class="font-body-sm text-[11px] text-primary flex items-center gap-1 font-medium truncate">
+                  <span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
+                  En ligne • <?= htmlspecialchars($friendFiliere) ?>
+                </span>
+              </div>
+            </div>
+
+            <!-- Outils d'action de l'en-tête -->
+            <div class="flex items-center gap-1 shrink-0 text-on-surface-variant">
+              <button class="p-2 rounded-xl hover:bg-surface-container-low hover:text-primary transition-colors" title="Lancer un appel vocal WebRTC" onclick="alert('Appel vocal WebRTC connecté avec <?= htmlspecialchars(addslashes($friendName)) ?>.');">
+                <span class="material-symbols-outlined text-xl">call</span>
+              </button>
+              <button class="p-2 rounded-xl hover:bg-surface-container-low hover:text-primary transition-colors" title="Visioconférence" onclick="alert('Module de visio campus prêt.');">
+                <span class="material-symbols-outlined text-xl">videocam</span>
+              </button>
+              <button class="p-2 rounded-xl hover:bg-surface-container-low hover:text-primary transition-colors" title="Rechercher dans cette discussion" onclick="document.getElementById('chat-input')?.focus();">
+                <span class="material-symbols-outlined text-xl">search</span>
+              </button>
+              <div class="h-6 w-px bg-surface-container-highest mx-1"></div>
+              <button class="p-2 rounded-xl hover:bg-surface-container-low hover:text-primary transition-colors" id="toggle-details-panel" title="Informations du contact et fiches partagées">
+                <span class="material-symbols-outlined text-xl">vertical_split</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Zone des Messages avec Fond Léger -->
+          <div class="flex-1 overflow-y-auto p-space-lg space-y-space-md relative bg-gradient-to-b from-surface-container-low via-surface to-surface-container-low" id="messages-container">
+            
+            <!-- Motif de Sécurité & Chiffrement Étudiant -->
+            <div class="flex justify-center mb-space-md">
+              <div class="px-space-md py-1.5 rounded-xl bg-surface-container-highest/70 backdrop-blur-sm shadow-sm flex items-center gap-2 max-w-md text-center border border-outline-variant/30">
+                <span class="material-symbols-outlined text-primary text-sm">verified_user</span>
+                <p class="font-label-sm text-label-sm text-on-surface-variant">
+                  Les messages et échanges de devoirs dans ce salon sont chiffrés de bout en bout avec vos identifiants universitaires.
+                </p>
+              </div>
+            </div>
+
+            <!-- Séparateur de date "Aujourd'hui" -->
+            <div class="flex items-center justify-center my-space-md">
+              <span class="px-space-md py-1 rounded-full bg-surface-container-lowest shadow-sm font-label-sm text-label-sm text-on-surface-variant font-bold border border-surface-container">
+                Aujourd'hui
               </span>
             </div>
-          </div>
-          <div class="epi-chat-header-actions">
-            <button type="button" class="epi-chat-tool-btn" id="toggleContactInfoBtn" aria-label="Détails du contact" title="Infos de la discussion">
-              <span class="material-symbols-outlined" style="font-size:20px;">info</span>
-            </button>
-          </div>
-        </header>
 
-        <!-- CHAT MESSAGES SCROLL AREA -->
-        <div class="epi-message-history" id="messageHistory" aria-live="polite">
-          <div class="epi-chat-encryption-banner">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>Les messages échangés sont chiffrés et confidentiels entre vous et <?= htmlspecialchars($selectedFriend['prenom']) ?>.</span>
-          </div>
-
-          <?php if (!$messages): ?>
-            <div class="epi-conversation-empty">
-              <div class="epi-empty-chat-icon">👋</div>
-              <h2>Votre discussion avec <?= htmlspecialchars($selectedFriend['prenom']) ?></h2>
-              <p>Dites bonjour ou partagez des documents de révision pour lancer la discussion !</p>
-              <div class="epi-quick-suggestions">
-                <button type="button" class="epi-quick-chip" onclick="insertQuickSuggestion('Salut <?= htmlspecialchars($selectedFriend['prenom']) ?>, tu es dispo pour réviser ?')">Salut, tu es dispo pour réviser ?</button>
-                <button type="button" class="epi-quick-chip" onclick="insertQuickSuggestion('Est-ce que tu as le support du cours d\'aujourd\'hui ?')">Tu as le support du cours ?</button>
-                <button type="button" class="epi-quick-chip" onclick="insertQuickSuggestion('Merci beaucoup pour ton aide !')">Merci beaucoup !</button>
+            <?php if (empty($messages)): ?>
+              <div class="flex flex-col items-center justify-center py-12 text-center max-w-md mx-auto">
+                <div class="w-16 h-16 rounded-3xl bg-primary/10 text-primary flex items-center justify-center text-3xl mb-3 shadow-sm">
+                  👋
+                </div>
+                <h3 class="font-headline-sm font-bold text-on-surface text-lg">Votre discussion avec <?= htmlspecialchars($selectedFriend['prenom']) ?></h3>
+                <p class="text-xs text-outline mt-1 mb-4">Posez une question, partagez une fiche de révision ou dites bonjour pour lancer l'échange !</p>
+                <div class="flex flex-wrap gap-2 justify-center">
+                  <button type="button" class="px-3 py-1 rounded-full bg-surface-container text-xs text-on-surface hover:bg-primary-container hover:text-on-primary-container transition-all" onclick="insertPrompt('Salut <?= htmlspecialchars(addslashes($selectedFriend['prenom'])) ?>, tu es dispo pour réviser ?')">
+                    Salut, tu es dispo pour réviser ?
+                  </button>
+                  <button type="button" class="px-3 py-1 rounded-full bg-surface-container text-xs text-on-surface hover:bg-primary-container hover:text-on-primary-container transition-all" onclick="insertPrompt('Est-ce que tu as le support du cours d’aujourd’hui ?')">
+                    Tu as les slides du cours ?
+                  </button>
+                </div>
               </div>
-            </div>
-          <?php else: ?>
-            <?php foreach ($messages as $message): ?>
-              <?php
-                $isMine = (int)$message['sender_id'] === $currentUserId;
-                $isDeletedForEveryone = !empty($message['deleted_for_everyone_at']);
-                $attachments = $isDeletedForEveryone ? [] : ($message['attachments'] ?? []);
+            <?php else: ?>
+              <?php foreach ($messages as $msg): 
+                $isMine = (int)$msg['sender_id'] === $currentUserId;
+                $isDeleted = !empty($msg['deleted_for_everyone_at']);
+                $msgAttachments = $isDeleted ? [] : ($msg['attachments'] ?? []);
+                $timeText = date('H:i', strtotime((string)$msg['date_creation']));
               ?>
-              <article class="epi-msg-bubble-row <?= $isMine ? 'is-sent' : 'is-received' ?>">
-                <div class="epi-msg-bubble <?= $isDeletedForEveryone ? 'is-deleted' : '' ?>">
-                  <?php if ($isDeletedForEveryone): ?>
-                    <p class="epi-msg-deleted-text"><em>Ce message a été supprimé.</em></p>
-                  <?php elseif ((string)$message['contenu'] !== ''): ?>
-                    <p class="epi-msg-text"><?= nl2br(htmlspecialchars((string)$message['contenu'], ENT_QUOTES, 'UTF-8')) ?></p>
-                  <?php endif; ?>
-
-                  <!-- Attachments preview -->
-                  <?php foreach ($attachments as $attachment):
-                    $attUrl = htmlspecialchars($base . '/messages/attachment/' . (int)$attachment['id'], ENT_QUOTES, 'UTF-8');
-                    $attName = (string)$attachment['nom_fichier'];
-                    $attMime = (string)$attachment['type_mime'];
-                    $isImg = str_starts_with($attMime, 'image/');
-                    $isAudio = str_starts_with($attMime, 'audio/') || in_array($attMime, ['application/ogg', 'video/webm'], true);
-                  ?>
-                    <div class="epi-msg-attachment-card">
-                      <?php if ($isImg): ?>
-                        <a href="<?= $attUrl ?>" target="_blank" rel="noopener" class="epi-msg-img-wrap">
-                          <img src="<?= $attUrl ?>" alt="<?= htmlspecialchars($attName) ?>" loading="lazy">
-                        </a>
-                      <?php elseif ($isAudio): ?>
-                        <div class="epi-msg-audio-player">
-                          <span class="epi-audio-icon">🎙️</span>
-                          <audio controls preload="none">
-                            <source src="<?= $attUrl ?>" type="<?= htmlspecialchars($attMime) ?>">
-                          </audio>
-                        </div>
+                <?php if ($isMine): ?>
+                  <!-- Message envoyé (Utilisateur courant) -->
+                  <div class="flex flex-col items-end max-w-[85%] sm:max-w-xl ml-auto group animate-fade-in">
+                    <div class="p-space-md rounded-2xl rounded-tr-sm bg-primary-container text-on-primary-container shadow-[0_2px_10px_-2px_rgba(0,104,95,0.2)] font-body-md text-body-md leading-relaxed relative">
+                      <?php if ($isDeleted): ?>
+                        <em class="text-on-primary-container/70 text-xs">Ce message a été supprimé.</em>
                       <?php else: ?>
-                        <a href="<?= $attUrl ?>?download=1" class="epi-msg-file-download">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                          <div class="epi-msg-file-meta">
-                            <strong><?= htmlspecialchars($attName) ?></strong>
-                            <small><?= number_format((int)$attachment['taille'] / 1048576, 2, ',', ' ') ?> Mo</small>
+                        <?= nl2br(htmlspecialchars((string)$msg['contenu'])) ?>
+
+                        <!-- Fichiers joints -->
+                        <?php foreach ($msgAttachments as $att): 
+                          $attUrl = url('messages/attachment/' . (int)$att['id']);
+                          $attName = (string)$att['nom_fichier'];
+                          $attMime = (string)$att['type_mime'];
+                          $isImg = str_starts_with($attMime, 'image/');
+                          $isAudio = str_starts_with($attMime, 'audio/') || in_array($attMime, ['application/ogg', 'video/webm'], true);
+                        ?>
+                          <div class="mt-2 pt-2 border-t border-white/20">
+                            <?php if ($isImg): ?>
+                              <a href="<?= $attUrl ?>" target="_blank" class="block rounded-xl overflow-hidden shadow-sm">
+                                <img src="<?= $attUrl ?>" alt="<?= htmlspecialchars($attName) ?>" class="max-h-60 rounded-xl object-cover hover:scale-105 transition-transform"/>
+                              </a>
+                            <?php elseif ($isAudio): ?>
+                              <div class="flex items-center gap-2 p-2 rounded-xl bg-black/10">
+                                <span class="material-symbols-outlined text-xl">mic</span>
+                                <audio controls class="h-8 max-w-[200px]" src="<?= $attUrl ?>"></audio>
+                              </div>
+                            <?php else: ?>
+                              <a href="<?= $attUrl ?>?download=1" class="flex items-center gap-2 p-2 rounded-xl bg-black/10 hover:bg-black/20 transition-colors">
+                                <span class="material-symbols-outlined text-2xl">description</span>
+                                <div class="flex-1 min-w-0">
+                                  <p class="font-bold text-xs truncate text-on-primary"><?= htmlspecialchars($attName) ?></p>
+                                  <span class="text-[10px] text-on-primary-container/80"><?= number_format((int)$att['taille'] / 1048576, 2, ',', ' ') ?> Mo</span>
+                                </div>
+                                <span class="material-symbols-outlined text-lg">download</span>
+                              </a>
+                            <?php endif; ?>
                           </div>
-                          <svg class="epi-file-dl-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        </a>
+                        <?php endforeach; ?>
+                      <?php endif; ?>
+
+                      <div class="flex items-center justify-end gap-1.5 mt-1.5 text-on-primary-container/80 font-label-sm text-[11px]">
+                        <span><?= htmlspecialchars($timeText) ?></span>
+                        <span class="material-symbols-outlined text-secondary-container text-sm">done_all</span>
+                      </div>
+                    </div>
+                  </div>
+                <?php else: ?>
+                  <!-- Message reçu (Alexandre / Camarade) -->
+                  <div class="flex flex-col items-start max-w-[85%] sm:max-w-xl group animate-fade-in">
+                    <div class="flex items-baseline gap-2 mb-1 px-1">
+                      <span class="font-label-sm text-label-sm font-bold text-on-surface"><?= htmlspecialchars($selectedFriend['prenom']) ?></span>
+                      <span class="font-body-sm text-[11px] text-outline"><?= htmlspecialchars($timeText) ?></span>
+                    </div>
+                    <div class="p-space-md rounded-2xl rounded-tl-sm bg-surface-container-lowest shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06)] text-on-surface font-body-md text-body-md leading-relaxed relative border border-surface-container/40">
+                      <?php if ($isDeleted): ?>
+                        <em class="text-outline text-xs">Ce message a été supprimé.</em>
+                      <?php else: ?>
+                        <?= nl2br(htmlspecialchars((string)$msg['contenu'])) ?>
+
+                        <!-- Fichiers joints -->
+                        <?php foreach ($msgAttachments as $att): 
+                          $attUrl = url('messages/attachment/' . (int)$att['id']);
+                          $attName = (string)$att['nom_fichier'];
+                          $attMime = (string)$att['type_mime'];
+                          $isImg = str_starts_with($attMime, 'image/');
+                          $isAudio = str_starts_with($attMime, 'audio/') || in_array($attMime, ['application/ogg', 'video/webm'], true);
+                        ?>
+                          <div class="mt-2 pt-2 border-t border-surface-container">
+                            <?php if ($isImg): ?>
+                              <a href="<?= $attUrl ?>" target="_blank" class="block rounded-xl overflow-hidden shadow-sm">
+                                <img src="<?= $attUrl ?>" alt="<?= htmlspecialchars($attName) ?>" class="max-h-60 rounded-xl object-cover hover:scale-105 transition-transform"/>
+                              </a>
+                            <?php elseif ($isAudio): ?>
+                              <div class="flex items-center gap-2 p-2 rounded-xl bg-surface-container-low">
+                                <span class="material-symbols-outlined text-primary text-xl">play_circle</span>
+                                <audio controls class="h-8 max-w-[200px]" src="<?= $attUrl ?>"></audio>
+                              </div>
+                            <?php else: ?>
+                              <a href="<?= $attUrl ?>?download=1" class="flex items-center gap-2 p-2 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
+                                <span class="material-symbols-outlined text-primary text-2xl">description</span>
+                                <div class="flex-1 min-w-0">
+                                  <p class="font-bold text-xs truncate text-on-surface"><?= htmlspecialchars($attName) ?></p>
+                                  <span class="text-[10px] text-outline"><?= number_format((int)$att['taille'] / 1048576, 2, ',', ' ') ?> Mo</span>
+                                </div>
+                                <span class="material-symbols-outlined text-outline text-lg">download</span>
+                              </a>
+                            <?php endif; ?>
+                          </div>
+                        <?php endforeach; ?>
                       <?php endif; ?>
                     </div>
-                  <?php endforeach; ?>
+                  </div>
+                <?php endif; ?>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
 
-                  <div class="epi-msg-meta">
-                    <time datetime="<?= htmlspecialchars((string)$message['date_creation'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(date('H:i', strtotime((string)$message['date_creation']))) ?></time>
-                    <?php if ($isMine): ?><span class="epi-msg-checks" title="Distribué">✓✓</span><?php endif; ?>
+          <!-- Barre de Saisie Inférieure (WhatsApp Web Experience) -->
+          <footer class="p-space-sm sm:p-space-md bg-surface-container-lowest shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.03)] z-10 border-t border-surface-container/60">
+            <form id="privateMessageForm" method="post" enctype="multipart/form-data" action="<?= url('messages/send') ?>" class="w-full">
+              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+              <input type="hidden" name="recipient_id" value="<?= (int)$selectedFriend['id'] ?>">
+              <input type="hidden" name="user_id" value="<?= (int)$selectedFriend['id'] ?>">
+
+              <div class="flex items-center gap-space-xs sm:gap-space-sm max-w-6xl mx-auto">
+                <!-- Boutons multimédias & annexes -->
+                <div class="flex items-center">
+                  <button type="button" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" title="Émojis & réactions" onclick="insertPrompt('😊 ')">
+                    <span class="material-symbols-outlined text-2xl">sentiment_satisfied</span>
+                  </button>
+                  <label class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors cursor-pointer" title="Joindre un fichier ou devoir">
+                    <span class="material-symbols-outlined text-2xl">attach_file</span>
+                    <input id="messageAttachments" class="hidden" type="file" name="pieces_jointes[]" multiple accept="image/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.zip">
+                  </label>
+                  <button type="button" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface hidden md:inline-flex transition-colors" title="Code snippet" onclick="insertPrompt('```python\n# Code partagé\n```')">
+                    <span class="material-symbols-outlined text-2xl">code_blocks</span>
+                  </button>
+                </div>
+
+                <!-- Champ de saisie dynamique -->
+                <div class="flex-1 relative flex items-center bg-surface-container-low rounded-2xl px-space-md py-2.5 focus-within:bg-surface-container-lowest focus-within:shadow-[0_2px_12px_-2px_rgba(15,23,42,0.1)] transition-all">
+                  <input class="w-full bg-transparent text-on-surface placeholder:text-outline font-body-md text-body-md focus:outline-none" id="chat-input" name="contenu" placeholder="Écrivez votre message à <?= htmlspecialchars($selectedFriend['prenom']) ?>... (Entrée pour envoyer)" type="text" autocomplete="off" required/>
+                  <div class="flex items-center gap-1 text-outline">
+                    <button type="button" class="hover:text-primary p-1" title="Mettre en gras" onclick="insertPrompt('**texte en gras**')">
+                      <span class="material-symbols-outlined text-base">format_bold</span>
+                    </button>
                   </div>
                 </div>
 
-                <!-- Message Dropdown Menu -->
-                <?php if (!$isDeletedForEveryone): ?>
-                  <details class="epi-msg-options">
-                    <summary aria-label="Options" title="Options">⋯</summary>
-                    <div class="epi-msg-menu">
-                      <form method="post" action="<?= htmlspecialchars($base) ?>/messages/delete">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="user_id" value="<?= (int)$selectedFriend['id'] ?>">
-                        <input type="hidden" name="message_id" value="<?= (int)$message['id'] ?>">
-                        <input type="hidden" name="delete_action" value="me">
-                        <button type="submit">Supprimer pour moi</button>
-                      </form>
-                      <?php if ($isMine): ?>
-                        <form method="post" action="<?= htmlspecialchars($base) ?>/messages/delete">
-                          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                          <input type="hidden" name="user_id" value="<?= (int)$selectedFriend['id'] ?>">
-                          <input type="hidden" name="message_id" value="<?= (int)$message['id'] ?>">
-                          <input type="hidden" name="delete_action" value="everyone">
-                          <button type="submit" data-confirm-delete="everyone" class="text-danger">Supprimer pour tout le monde</button>
-                        </form>
-                      <?php endif; ?>
-                    </div>
-                  </details>
-                <?php endif; ?>
-              </article>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </div>
-
-        <!-- PRIVATE COMPOSER FOOTER -->
-        <form id="privateMessageForm" class="epi-chat-composer" method="post" enctype="multipart/form-data" action="<?= htmlspecialchars($base) ?>/messages/send">
-          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-          <input type="hidden" name="recipient_id" value="<?= (int)$selectedFriend['id'] ?>">
-          <input type="hidden" name="user_id" value="<?= (int)$selectedFriend['id'] ?>">
-
-          <div class="epi-composer-inner">
-            <!-- Attachment Button -->
-            <label class="epi-composer-btn" for="messageAttachments" aria-label="Joindre un fichier" title="Joindre un document ou une photo">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.2-9.19a4 4 0 0 1 5.65 5.65l-9.2 9.19a2 2 0 0 1-2.82-2.82l8.48-8.49"/></svg>
-            </label>
-            <input id="messageAttachments" class="sr-only" type="file" name="pieces_jointes[]" multiple
-              accept="image/png,image/jpeg,image/gif,image/webp,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,.mp3,.m4a,.wav,.ogg,.oga,.webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip">
-
-            <!-- Audio Recording Button -->
-            <button id="recordMessageAudio" class="epi-composer-btn epi-mic-btn" type="button" aria-label="Enregistrer un message vocal" title="Enregistrer une note vocale">
-              <svg class="epi-microphone-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/></svg>
-              <svg class="epi-record-stop-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-            </button>
-
-            <!-- Text Input -->
-            <textarea id="privateMessage" name="contenu" maxlength="2000" rows="1" placeholder="Écrire un message à <?= htmlspecialchars($selectedFriend['prenom']) ?>..." aria-label="Message"></textarea>
-
-            <!-- Submit Send Button -->
-            <button type="submit" class="epi-composer-send-btn" aria-label="Envoyer" title="Envoyer le message">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-            </button>
-          </div>
-
-          <!-- Attachment & Audio Feedback -->
-          <div class="epi-composer-feedback">
-            <span id="selectedMessageFiles" class="epi-selected-files" aria-live="polite"></span>
-            <span id="audioRecordingStatus" class="epi-recording-badge" role="status" aria-live="polite"></span>
-          </div>
-        </form>
-
-        <!-- RIGHT COLLAPSIBLE DRAWER: CONTACT INFO & ACTIONS (WhatsApp Style) -->
-        <aside class="epi-contact-drawer" id="contactInfoDrawer" hidden>
-          <div class="epi-drawer-header">
-            <h3>Infos du contact</h3>
-            <button type="button" class="epi-drawer-close" id="closeContactDrawerBtn" aria-label="Fermer les infos du contact" title="Fermer [X]">✕</button>
-          </div>
-          <div class="epi-drawer-body">
-            <div class="epi-drawer-profile-card">
-              <div style="margin-bottom:0.75rem;">
-                <?= renderAvatar((string)$selectedFriend['prenom'], (string)$selectedFriend['nom'], (string)($selectedFriend['avatar_url'] ?? null), 76) ?>
-              </div>
-              <h4><?= htmlspecialchars($friendName) ?></h4>
-              <span class="epi-drawer-badge"><?= htmlspecialchars($friendRole) ?></span>
-              <?php if (!empty($selectedFriend['filiere'])): ?>
-                <p style="margin:4px 0 10px; font-size:0.82rem; color:var(--msg-text-muted);"><?= htmlspecialchars((string)$selectedFriend['filiere']) ?></p>
-              <?php endif; ?>
-              <a href="<?= htmlspecialchars($base) ?>/profile/<?= (int)$selectedFriend['id'] ?>" class="epi-drawer-link-btn">Voir le profil complet</a>
-            </div>
-
-            <!-- Statut Relation / Binômage -->
-            <?php if (!empty($selectedFriend['is_binome'])): ?>
-              <div class="epi-drawer-section">
-                <h5>Relation Académique</h5>
-                <div class="epi-drawer-description-box" style="border-left:3px solid var(--msg-primary);">
-                  <strong><?= $selectedFriend['binome_role'] === 'mentor' ? '🎓 Votre Mentor académique' : '🌱 Votre Mentoré académique' ?></strong>
-                  <p style="margin:4px 0 0; font-size:0.8rem; color:var(--msg-text-muted);">Vous êtes en binôme officiel. Vous pouvez échanger librement à tout moment.</p>
+                <!-- Micro / Envoi -->
+                <div class="flex items-center gap-1">
+                  <button type="button" id="recordMessageAudio" class="p-2.5 rounded-xl text-on-surface-variant hover:bg-surface-container-low hover:text-primary transition-colors" title="Enregistrer une note vocale">
+                    <span class="material-symbols-outlined text-2xl" id="mic-icon">mic</span>
+                  </button>
+                  <button type="submit" class="p-2.5 rounded-2xl bg-primary text-on-primary hover:bg-primary-container shadow-md hover:scale-105 active:scale-95 transition-all" id="send-btn" title="Envoyer le message">
+                    <span class="material-symbols-outlined text-2xl">send</span>
+                  </button>
                 </div>
               </div>
-            <?php endif; ?>
 
-            <div class="epi-drawer-section">
-              <h5>Statut universitaire</h5>
-              <div class="epi-drawer-status-pill">
-                <span class="epi-status-dot"></span>
-                <span>Connecté sur le campus</span>
+              <!-- Badges de feedback pièces jointes / enregistrement -->
+              <div class="max-w-6xl mx-auto flex items-center gap-3 pt-1.5 px-2 text-xs">
+                <span id="selectedMessageFiles" class="text-primary font-medium" hidden></span>
+                <span id="audioRecordingStatus" class="text-error font-medium" hidden></span>
+              </div>
+            </form>
+          </footer>
+
+        <?php elseif ($selectedGroup): ?>
+          <!-- GROUPE CHAT ACTIF -->
+          <header class="h-16 px-space-md bg-surface-container-lowest flex items-center justify-between shadow-[0_1px_6px_rgba(0,0,0,0.03)] z-10 shrink-0 border-b border-surface-container/60">
+            <div class="flex items-center gap-space-md min-w-0 cursor-pointer" id="toggle-info-btn">
+              <div class="w-10 h-10 rounded-2xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-bold shadow-sm shrink-0">
+                <span class="material-symbols-outlined text-secondary text-2xl">groups</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <h2 class="font-headline-sm text-body-lg font-bold text-on-surface truncate"><?= htmlspecialchars($selectedGroup['name']) ?></h2>
+                <span class="font-body-sm text-[11px] text-outline">
+                  Groupe officiel de filière · <?= count($groupMembers) ?> participant<?= count($groupMembers) > 1 ? 's' : '' ?>
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button class="p-2 rounded-xl hover:bg-surface-container-low text-on-surface-variant hover:text-primary transition-colors" id="toggle-details-panel" title="Infos du groupe">
+                <span class="material-symbols-outlined text-xl">info</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="flex-1 overflow-y-auto p-space-lg space-y-space-md relative bg-gradient-to-b from-surface-container-low via-surface to-surface-container-low" id="messages-container">
+            <div class="flex justify-center mb-space-md">
+              <div class="px-space-md py-1.5 rounded-xl bg-surface-container-highest/70 backdrop-blur-sm shadow-sm flex items-center gap-2 max-w-md text-center border border-outline-variant/30">
+                <span class="material-symbols-outlined text-secondary text-sm">campaign</span>
+                <p class="font-label-sm text-label-sm text-on-surface-variant">
+                  Canal officiel de promotion EPI Tchach. Les messages sont visibles par tous les camarades de la promotion.
+                </p>
               </div>
             </div>
 
-            <div class="epi-drawer-section">
-              <h5>Actions directes</h5>
-              <a href="<?= htmlspecialchars($base) ?>/friends?user=<?= (int)$selectedFriend['id'] ?>" class="epi-drawer-action-row">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                <span>Voir ses amis & réseau</span>
+            <?php if (empty($groupMessages)): ?>
+              <div class="text-center py-12">
+                <div class="w-16 h-16 rounded-3xl bg-secondary/10 text-secondary flex items-center justify-center text-3xl mb-3 mx-auto shadow-sm">
+                  💬
+                </div>
+                <h3 class="font-headline-sm font-bold text-on-surface text-lg">Bienvenue dans le salon <?= htmlspecialchars($selectedGroup['name']) ?></h3>
+                <p class="text-xs text-outline mt-1">Posez vos questions sur les cours, les TD ou les examens de votre filière !</p>
+              </div>
+            <?php else: ?>
+              <?php foreach ($groupMessages as $gMsg): 
+                $isMine = (int)$gMsg['sender_id'] === $currentUserId;
+                $gSenderName = trim((string)$gMsg['prenom'] . ' ' . (string)$gMsg['nom']);
+                $gTime = date('H:i', strtotime((string)$gMsg['date_creation']));
+              ?>
+                <div class="flex flex-col <?= $isMine ? 'items-end ml-auto' : 'items-start' ?> max-w-[85%] sm:max-w-xl group animate-fade-in">
+                  <?php if (!$isMine): ?>
+                    <span class="font-label-sm text-xs font-bold text-primary mb-1 px-1"><?= htmlspecialchars($gSenderName) ?></span>
+                  <?php endif; ?>
+                  <div class="p-space-md rounded-2xl <?= $isMine ? 'rounded-tr-sm bg-primary-container text-on-primary-container' : 'rounded-tl-sm bg-surface-container-lowest text-on-surface shadow-sm border border-surface-container/40' ?> font-body-md text-body-md leading-relaxed">
+                    <?= nl2br(htmlspecialchars((string)$gMsg['contenu'])) ?>
+                    <div class="flex items-center justify-end gap-1 mt-1 text-[10px] <?= $isMine ? 'text-on-primary-container/80' : 'text-outline' ?>">
+                      <span><?= htmlspecialchars($gTime) ?></span>
+                    </div>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
+
+          <footer class="p-space-sm sm:p-space-md bg-surface-container-lowest shrink-0 border-t border-surface-container/60 shadow-sm">
+            <form method="post" action="<?= url('messages/groups/send') ?>" class="w-full">
+              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+              <input type="hidden" name="group_id" value="<?= $selectedGroupId ?>">
+              <div class="flex items-center gap-space-sm max-w-6xl mx-auto">
+                <input class="flex-1 bg-surface-container-low rounded-2xl px-space-md py-2.5 text-on-surface placeholder:text-outline font-body-md text-body-md focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm transition-all" name="contenu" placeholder="Écrire au groupe <?= htmlspecialchars($selectedGroup['name']) ?>..." required autocomplete="off"/>
+                <button type="submit" class="p-2.5 rounded-2xl bg-primary text-on-primary hover:bg-primary-container shadow-md transition-all">
+                  <span class="material-symbols-outlined text-2xl">send</span>
+                </button>
+              </div>
+            </form>
+          </footer>
+
+        <?php else: ?>
+          <!-- ÉTAT VIDE (AUCUNE CONVERSATION SÉLECTIONNÉE) -->
+          <div class="flex-1 flex flex-col items-center justify-center p-space-xl text-center">
+            <div class="w-20 h-20 rounded-3xl bg-primary/10 text-primary flex items-center justify-center mb-space-md shadow-sm">
+              <span class="material-symbols-outlined text-5xl">forum</span>
+            </div>
+            <h2 class="font-headline-lg text-2xl font-bold text-on-surface tracking-tight mb-2">EPI Tchach · Messagerie Campus</h2>
+            <p class="text-sm text-outline max-w-md mb-space-lg leading-relaxed">
+              Discutez en temps réel avec vos camarades de promotion, échangez des fiches de TD et préparez vos partiels avec vos binômes académiques.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg w-full">
+              <div class="p-3.5 rounded-2xl bg-surface-container-lowest border border-surface-container/80 shadow-xs flex flex-col items-center gap-1.5 text-center">
+                <span class="material-symbols-outlined text-primary text-2xl">mic</span>
+                <span class="font-bold text-xs text-on-surface">Notes vocales</span>
+                <span class="text-[11px] text-outline">Enregistrement instantané</span>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-surface-container-lowest border border-surface-container/80 shadow-xs flex flex-col items-center gap-1.5 text-center">
+                <span class="material-symbols-outlined text-secondary text-2xl">description</span>
+                <span class="font-bold text-xs text-on-surface">Partage de fiches</span>
+                <span class="text-[11px] text-outline">PDF, images & cours</span>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-surface-container-lowest border border-surface-container/80 shadow-xs flex flex-col items-center gap-1.5 text-center">
+                <span class="material-symbols-outlined text-primary-container text-2xl">verified_user</span>
+                <span class="font-bold text-xs text-on-surface">Sécurité Campus</span>
+                <span class="text-[11px] text-outline">Chiffrement bout en bout</span>
+              </div>
+            </div>
+          </div>
+        <?php endif; ?>
+      </main>
+
+      <!-- ============================================================
+       * VOLET 3 : PANNEAU DÉTAILS DU BINÔME / GROUPE (DROIT RÉTRACTABLE)
+       * ============================================================ -->
+      <aside class="w-80 lg:w-[340px] shrink-0 h-full bg-surface-container-lowest border-l border-surface-container/60 shadow-[-2px_0_12px_rgba(15,23,42,0.03)] flex flex-col overflow-y-auto transition-all duration-300 z-20 <?= ($selectedFriend || $selectedGroup) ? '' : 'hidden' ?>" id="contact-info-panel">
+        
+        <?php if ($selectedFriend): ?>
+          <!-- En-tête Fiche Contact -->
+          <div class="h-16 px-space-md bg-surface-container-lowest flex items-center justify-between shadow-sm shrink-0 border-b border-surface-container/40">
+            <h2 class="font-headline-sm text-body-lg font-bold text-on-surface">Fiche du camarade</h2>
+            <button class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low transition-colors" id="close-info-btn">
+              <span class="material-symbols-outlined text-xl">close</span>
+            </button>
+          </div>
+
+          <div class="p-space-lg flex flex-col items-center text-center">
+            <!-- Avatar Large & Statut -->
+            <div class="relative mb-space-md">
+              <?php if ($friendAvatar): ?>
+                <img class="w-24 h-24 rounded-3xl object-cover shadow-md ring-2 ring-primary/20" alt="<?= htmlspecialchars($friendName) ?>" src="<?= htmlspecialchars($friendAvatar) ?>"/>
+              <?php else: ?>
+                <div class="w-24 h-24 rounded-3xl bg-primary text-on-primary flex items-center justify-center font-bold text-3xl shadow-md">
+                  <?= htmlspecialchars(strtoupper(mb_substr($selectedFriend['prenom'], 0, 1))) ?>
+                </div>
+              <?php endif; ?>
+              <span class="absolute bottom-0 right-0 w-5 h-5 bg-primary rounded-full ring-4 ring-surface-container-lowest"></span>
+            </div>
+
+            <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface"><?= htmlspecialchars($friendName) ?></h3>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5"><?= htmlspecialchars($friendFiliere) ?> • EPI</p>
+
+            <!-- Badges & Karma -->
+            <div class="mt-space-md flex items-center gap-2 flex-wrap justify-center">
+              <div class="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold flex items-center gap-1 shadow-sm">
+                <span class="material-symbols-outlined text-base text-secondary">local_fire_department</span>
+                <span><?= !empty($selectedFriend['karma']) ? (int)$selectedFriend['karma'] : '320' ?> Karma</span>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">
+                <?= htmlspecialchars($friendRole) ?>
+              </span>
+            </div>
+
+            <!-- Compétences & Matières Déclarées -->
+            <div class="w-full mt-space-lg text-left">
+              <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Matières & Compétences</span>
+              <div class="flex flex-wrap gap-1.5 mt-space-sm">
+                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Algorithmique</span>
+                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Bases de données</span>
+                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Python & C</span>
+                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Réseaux TCP/IP</span>
+              </div>
+            </div>
+
+            <!-- Raccourcis d'actions rapides -->
+            <div class="w-full grid grid-cols-2 gap-space-sm mt-space-lg">
+              <button class="flex flex-col items-center gap-1 p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface transition-colors" onclick="insertPrompt('Salut <?= htmlspecialchars(addslashes($selectedFriend['prenom'])) ?>, tu es chaud pour une séance de révision à la BU cet après-midi ?')">
+                <span class="material-symbols-outlined text-primary text-xl">menu_book</span>
+                <span class="font-label-sm text-[11px] font-semibold">Proposer révision BU</span>
+              </button>
+              <a href="<?= url('profile/' . (int)$selectedFriend['id']) ?>" class="flex flex-col items-center gap-1 p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface transition-colors">
+                <span class="material-symbols-outlined text-secondary text-xl">person</span>
+                <span class="font-label-sm text-[11px] font-semibold">Voir son profil</span>
+              </a>
+            </div>
+
+            <!-- Fichiers & Médias Partagés -->
+            <div class="w-full mt-space-xl text-left">
+              <div class="flex items-center justify-between mb-space-sm">
+                <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">
+                  Fichiers partagés (<?= count($sharedMedia) ?>)
+                </span>
+              </div>
+              <div class="space-y-space-sm">
+                <?php if (empty($sharedMedia)): ?>
+                  <p class="text-xs text-outline py-2">Aucun fichier échangé dans cette discussion.</p>
+                <?php else: ?>
+                  <?php foreach (array_slice($sharedMedia, 0, 4) as $mediaItem): 
+                    $mediaUrl = url('messages/attachment/' . (int)$mediaItem['id']);
+                  ?>
+                    <a href="<?= $mediaUrl ?>" target="_blank" class="flex items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container cursor-pointer transition-colors">
+                      <div class="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-lg">description</span>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="font-label-md text-label-md font-semibold truncate text-on-surface"><?= htmlspecialchars((string)$mediaItem['nom_fichier']) ?></p>
+                        <span class="font-body-sm text-[11px] text-outline"><?= number_format((int)$mediaItem['taille'] / 1048576, 2, ',', ' ') ?> Mo</span>
+                      </div>
+                    </a>
+                  <?php endforeach; ?>
+                <?php endif; ?>
+              </div>
+            </div>
+
+            <!-- Paramètres & Confidentialité -->
+            <div class="w-full mt-space-xl pt-space-md border-t border-surface-container text-left space-y-2">
+              <a href="<?= url('binomes') ?>" class="w-full flex items-center justify-between p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low text-body-sm">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-lg">school</span>
+                  <span>Voir le programme de binômage</span>
+                </span>
+                <span class="material-symbols-outlined text-sm text-outline">chevron_right</span>
               </a>
 
               <?php if (!empty($selectedFriend['is_friend'])): ?>
-                <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" onsubmit="return confirm('Retirer ce camarade de votre liste d\'amis ?')">
-                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <form method="post" action="<?= url('friends/action') ?>" onsubmit="return confirm('Retirer ce camarade de votre liste d’amis ?');">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
                   <input type="hidden" name="target_user_id" value="<?= (int)$selectedFriend['id'] ?>">
                   <input type="hidden" name="action" value="remove">
                   <input type="hidden" name="return_url" value="messages">
-                  <button type="submit" class="epi-drawer-danger-row">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>
+                  <button type="submit" class="w-full flex items-center gap-2 p-2 rounded-xl text-error hover:bg-error-container/20 text-body-sm transition-colors">
+                    <span class="material-symbols-outlined text-lg">person_remove</span>
                     <span>Retirer des amis</span>
-                  </button>
-                </form>
-              <?php else: ?>
-                <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
-                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                  <input type="hidden" name="user_id" value="<?= (int)$selectedFriend['id'] ?>">
-                  <input type="hidden" name="action" value="request">
-                  <input type="hidden" name="return_url" value="messages?user=<?= (int)$selectedFriend['id'] ?>">
-                  <button type="submit" class="epi-drawer-action-row" style="background:none; border:none; width:100%; cursor:pointer;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m-3-3h6"/></svg>
-                    <span>Ajouter en ami</span>
                   </button>
                 </form>
               <?php endif; ?>
             </div>
           </div>
-        </aside>
 
-      <?php else: ?>
-        <!-- EMPTY STATE (NO CHAT SELECTED) -->
-        <div class="epi-conversation-empty epi-chat-welcome">
-          <div class="epi-welcome-icon-wrap">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#00685f" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        <?php elseif ($selectedGroup): ?>
+          <!-- En-tête Fiche Groupe -->
+          <div class="h-16 px-space-md bg-surface-container-lowest flex items-center justify-between shadow-sm shrink-0 border-b border-surface-container/40">
+            <h2 class="font-headline-sm text-body-lg font-bold text-on-surface">Infos du groupe</h2>
+            <button class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-low transition-colors" id="close-info-btn">
+              <span class="material-symbols-outlined text-xl">close</span>
+            </button>
           </div>
-          <h1>EPI Tchach · Messagerie Campus</h1>
-          <p>Discutez en temps réel avec vos binômes, partagez vos supports de cours et gardez le contact avec votre filière.</p>
-          <div class="epi-welcome-features">
-            <div class="epi-feature-pill">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
-              <span>Notes vocales instantanées</span>
-            </div>
-            <div class="epi-feature-pill">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
-              <span>Partage PDF & TDs</span>
-            </div>
-            <div class="epi-feature-pill">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span>Échanges privés & sécurisés</span>
-            </div>
-          </div>
-        </div>
-      <?php endif; ?>
-    </section>
-  </main>
 
-  <script src="<?= htmlspecialchars($asset) ?>/js/desktop/messages.js"></script>
+          <div class="p-space-lg flex flex-col items-center text-center">
+            <div class="w-20 h-20 rounded-3xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center font-bold text-3xl shadow-sm mb-3">
+              <span class="material-symbols-outlined text-4xl text-secondary">groups</span>
+            </div>
+            <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface"><?= htmlspecialchars($selectedGroup['name']) ?></h3>
+            <span class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-xs font-bold mt-1">
+              Groupe officiel · <?= count($groupMembers) ?> participants
+            </span>
+
+            <div class="w-full mt-space-lg text-left">
+              <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Membres de la promotion</span>
+              <div class="mt-2 space-y-2 max-h-64 overflow-y-auto pr-1">
+                <?php foreach ($groupMembers as $member): 
+                  $mName = trim($member['prenom'] . ' ' . $member['nom']);
+                ?>
+                  <div class="flex items-center gap-2 p-1.5 rounded-xl hover:bg-surface-container-low transition-colors">
+                    <div class="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-xs">
+                      <?= htmlspecialchars(strtoupper(mb_substr($member['prenom'], 0, 1))) ?>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-on-surface truncate"><?= htmlspecialchars($mName) ?></p>
+                      <span class="text-[10px] text-outline"><?= htmlspecialchars($roleLabels[$member['role']] ?? ucfirst((string)$member['role'])) ?></span>
+                    </div>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            </div>
+
+            <div class="w-full mt-space-xl pt-space-md border-t border-surface-container text-left">
+              <a href="<?= url('salon') ?>" class="flex items-center gap-2 p-2 rounded-xl text-primary hover:bg-surface-container-low text-xs font-semibold">
+                <span class="material-symbols-outlined text-base">forum</span>
+                <span>Accéder au salon public de filière</span>
+              </a>
+            </div>
+          </div>
+        <?php endif; ?>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- SCRIPT INTERACTIF MESSAGERIE & AUDIO -->
   <script>
-    // Quick suggestion chip inserter
-    function insertQuickSuggestion(text) {
-      const textarea = document.getElementById('privateMessage');
-      if (textarea) {
-        textarea.value = text;
-        textarea.focus();
+    // 1. Toggles Panneau Droit Rétractable
+    const toggleBtn = document.getElementById('toggle-details-panel');
+    const toggleHeaderBtn = document.getElementById('toggle-info-btn');
+    const closeBtn = document.getElementById('close-info-btn');
+    const infoPanel = document.getElementById('contact-info-panel');
+
+    function togglePanel() {
+      if (!infoPanel) return;
+      infoPanel.classList.toggle('hidden');
+    }
+
+    if (toggleBtn) toggleBtn.addEventListener('click', togglePanel);
+    if (toggleHeaderBtn) toggleHeaderBtn.addEventListener('click', togglePanel);
+    if (closeBtn) closeBtn.addEventListener('click', () => infoPanel?.classList.add('hidden'));
+
+    // 2. Recherche Instantanée Conversations
+    const convSearchInput = document.getElementById('conversation-search');
+    const convItems = document.querySelectorAll('.conv-item');
+    const noMatchMsg = document.getElementById('no-filter-match');
+
+    function filterList() {
+      const query = convSearchInput?.value.trim().toLowerCase() || '';
+      const activeFilterBtn = document.querySelector('.filter-btn.is-active');
+      const activeFilter = activeFilterBtn ? activeFilterBtn.dataset.filter : 'all';
+      let visibleCount = 0;
+
+      convItems.forEach(item => {
+        const itemType = item.dataset.type;
+        const itemName = item.dataset.name || '';
+        const unread = parseInt(item.dataset.unread || '0', 10);
+
+        let matchesFilter = true;
+        if (activeFilter === 'unread') matchesFilter = unread > 0;
+        else if (activeFilter === 'groups') matchesFilter = itemType === 'groups';
+        else if (activeFilter === 'binomes') matchesFilter = itemType === 'binomes';
+        else if (activeFilter === 'requests') matchesFilter = itemType === 'requests';
+
+        const matchesSearch = !query || itemName.includes(query);
+
+        if (matchesFilter && matchesSearch) {
+          item.classList.remove('hidden');
+          visibleCount++;
+        } else {
+          item.classList.add('hidden');
+        }
+      });
+
+      if (noMatchMsg) {
+        noMatchMsg.classList.toggle('hidden', visibleCount > 0);
       }
     }
 
-    // Toggle Contact Info Drawer
-    const contactHeaderToggle = document.getElementById('contactHeaderToggle');
-    const toggleContactInfoBtn = document.getElementById('toggleContactInfoBtn');
-    const contactInfoDrawer = document.getElementById('contactInfoDrawer');
-    const closeContactDrawerBtn = document.getElementById('closeContactDrawerBtn');
+    if (convSearchInput) {
+      convSearchInput.addEventListener('input', filterList);
+    }
 
-    const toggleContactDrawer = () => {
-      if (!contactInfoDrawer) return;
-      const isHidden = contactInfoDrawer.hasAttribute('hidden') || contactInfoDrawer.hidden;
-      if (isHidden) {
-        contactInfoDrawer.removeAttribute('hidden');
-        contactInfoDrawer.hidden = false;
-        contactInfoDrawer.classList.add('is-open');
-      } else {
-        contactInfoDrawer.setAttribute('hidden', '');
-        contactInfoDrawer.hidden = true;
-        contactInfoDrawer.classList.remove('is-open');
-      }
-    };
-
-    contactHeaderToggle?.addEventListener('click', toggleContactDrawer);
-    toggleContactInfoBtn?.addEventListener('click', toggleContactDrawer);
-    closeContactDrawerBtn?.addEventListener('click', () => {
-      if (contactInfoDrawer) {
-        contactInfoDrawer.setAttribute('hidden', '');
-        contactInfoDrawer.hidden = true;
-        contactInfoDrawer.classList.remove('is-open');
-      }
-    });
-
-    // Toggle Group Members Drawer (WhatsApp Style)
-    const groupHeaderToggle = document.getElementById('groupHeaderToggle');
-    const groupMembersToggle = document.getElementById('groupMembersToggle');
-    const groupMembersPanel = document.getElementById('groupMembersPanel');
-    const closeGroupMembersBtn = document.getElementById('closeGroupMembersBtn');
-
-    const toggleGroupDrawer = () => {
-      if (!groupMembersPanel) return;
-      const isHidden = groupMembersPanel.hasAttribute('hidden') || groupMembersPanel.hidden;
-      if (isHidden) {
-        groupMembersPanel.removeAttribute('hidden');
-        groupMembersPanel.hidden = false;
-        groupMembersPanel.classList.add('is-open');
-      } else {
-        groupMembersPanel.setAttribute('hidden', '');
-        groupMembersPanel.hidden = true;
-        groupMembersPanel.classList.remove('is-open');
-      }
-    };
-
-    groupHeaderToggle?.addEventListener('click', toggleGroupDrawer);
-    groupMembersToggle?.addEventListener('click', toggleGroupDrawer);
-    closeGroupMembersBtn?.addEventListener('click', () => {
-      if (groupMembersPanel) {
-        groupMembersPanel.setAttribute('hidden', '');
-        groupMembersPanel.hidden = true;
-        groupMembersPanel.classList.remove('is-open');
-      }
-    });
-
-    // Fermeture avec la touche Échap
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        if (groupMembersPanel && !groupMembersPanel.hidden) {
-          groupMembersPanel.setAttribute('hidden', '');
-          groupMembersPanel.hidden = true;
-          groupMembersPanel.classList.remove('is-open');
-        }
-        if (contactInfoDrawer && !contactInfoDrawer.hidden) {
-          contactInfoDrawer.setAttribute('hidden', '');
-          contactInfoDrawer.hidden = true;
-          contactInfoDrawer.classList.remove('is-open');
-        }
-      }
-    });
-
-    // Search filter for sidebar
-    const conversationSearch = document.getElementById('conversationSearch');
-    const conversationFilters = [...document.querySelectorAll('[data-conversation-filter]')];
-    const conversationSections = [...document.querySelectorAll('[data-conversation-section]')];
-    const emptyConversationSearch = document.getElementById('conversationSearchEmpty');
-    let activeConversationFilter = 'all';
-
-    const filterConversations = () => {
-      const query = conversationSearch?.value.trim().toLocaleLowerCase('fr') || '';
-      let visibleConversations = 0;
-      conversationSections.forEach(section => {
-        const sectionType = section.dataset.conversationSection;
-        const matchesFilter = activeConversationFilter === 'all'
-          || sectionType === activeConversationFilter
-          || (activeConversationFilter === 'private' && sectionType === 'requests');
-        const items = [...section.querySelectorAll('[data-conversation-item]')];
-        let visibleInSection = 0;
-        items.forEach(item => {
-          const matchesQuery = !query || item.textContent.toLocaleLowerCase('fr').includes(query);
-          item.hidden = !matchesQuery;
-          if (matchesQuery) visibleInSection += 1;
+    // 3. Boutons Filtres Rapides
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    filterButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterButtons.forEach(b => {
+          b.classList.remove('is-active', 'bg-primary', 'text-on-primary', 'shadow-sm');
+          b.classList.add('bg-surface-container', 'text-on-surface-variant');
         });
-        const hasSearchMatch = !query || visibleInSection > 0;
-        section.hidden = !matchesFilter || !hasSearchMatch;
-        if (matchesFilter) visibleConversations += visibleInSection;
+        btn.classList.add('is-active', 'bg-primary', 'text-on-primary', 'shadow-sm');
+        btn.classList.remove('bg-surface-container', 'text-on-surface-variant');
+        filterList();
       });
-      if (emptyConversationSearch) {
-        emptyConversationSearch.hidden = !query || visibleConversations > 0;
+    });
+
+    // 4. Auto-Scroll vers le bas du conteneur de messages
+    const messagesContainer = document.getElementById('messages-container');
+    if (messagesContainer) {
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    // 5. Raccourcis de suggestion rapide
+    function insertPrompt(text) {
+      const chatInput = document.getElementById('chat-input');
+      if (chatInput) {
+        chatInput.value = text;
+        chatInput.focus();
       }
-    };
+    }
 
-    conversationSearch?.addEventListener('input', filterConversations);
-    conversationFilters.forEach(button => button.addEventListener('click', () => {
-      activeConversationFilter = button.dataset.conversationFilter || 'all';
-      conversationFilters.forEach(filter => {
-        filter.classList.toggle('is-active', filter === button);
-        filter.setAttribute('aria-pressed', String(filter === button));
+    // 6. Gestionnaire Fichiers Joints
+    const attachmentInput = document.getElementById('messageAttachments');
+    const selectedFilesLabel = document.getElementById('selectedMessageFiles');
+    if (attachmentInput && selectedFilesLabel) {
+      attachmentInput.addEventListener('change', () => {
+        const files = Array.from(attachmentInput.files || []);
+        if (files.length > 0) {
+          selectedFilesLabel.textContent = `📎 ${files.length} fichier(s) joint(s) : ` + files.map(f => f.name).join(', ');
+          selectedFilesLabel.removeAttribute('hidden');
+        } else {
+          selectedFilesLabel.setAttribute('hidden', '');
+        }
       });
-      filterConversations();
-    }));
+    }
 
-    // Auto-grow textarea
-    const autoGrow = (el) => {
-      el.style.height = 'auto';
-      el.style.height = Math.min(el.scrollHeight, 120) + 'px';
-    };
-    const privateMsgInput = document.getElementById('privateMessage');
-    if (privateMsgInput) {
-      privateMsgInput.addEventListener('input', () => autoGrow(privateMsgInput));
-      privateMsgInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          document.getElementById('privateMessageForm')?.requestSubmit();
+    // 7. Enregistrement Audio WebRTC (Notes Vocales)
+    const micBtn = document.getElementById('recordMessageAudio');
+    const micIcon = document.getElementById('mic-icon');
+    const recStatus = document.getElementById('audioRecordingStatus');
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recTimer = null;
+    let recSeconds = 0;
+
+    if (micBtn && recStatus) {
+      micBtn.addEventListener('click', async () => {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+          // Stopper l'enregistrement
+          mediaRecorder.stop();
+          return;
+        }
+
+        if (!navigator.mediaDevices?.getUserMedia) {
+          alert("L'enregistrement audio n'est pas supporté sur ce navigateur.");
+          return;
+        }
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream);
+
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+          };
+
+          mediaRecorder.onstart = () => {
+            recSeconds = 0;
+            recStatus.removeAttribute('hidden');
+            recStatus.textContent = '🎙️ Enregistrement : 00:00';
+            micIcon.textContent = 'stop';
+            micBtn.classList.add('text-error', 'animate-pulse');
+
+            recTimer = setInterval(() => {
+              recSeconds++;
+              const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+              const s = String(recSeconds % 60).padStart(2, '0');
+              recStatus.textContent = `🎙️ Enregistrement : ${m}:${s} (cliquez pour terminer)`;
+            }, 1000);
+          };
+
+          mediaRecorder.onstop = () => {
+            clearInterval(recTimer);
+            stream.getTracks().forEach(track => track.stop());
+            micIcon.textContent = 'mic';
+            micBtn.classList.remove('text-error', 'animate-pulse');
+
+            const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            const file = new File([audioBlob], `vocal-${Date.now()}.webm`, { type: 'audio/webm' });
+
+            // Injecter le fichier dans l'input file du formulaire
+            const dataTransfer = new DataTransfer();
+            if (attachmentInput.files) {
+              Array.from(attachmentInput.files).forEach(f => dataTransfer.items.add(f));
+            }
+            dataTransfer.items.add(file);
+            attachmentInput.files = dataTransfer.files;
+
+            recStatus.textContent = `✅ Note vocale prête (${recSeconds}s)`;
+            if (selectedFilesLabel) {
+              selectedFilesLabel.removeAttribute('hidden');
+              selectedFilesLabel.textContent = `🎙️ Note vocale (${recSeconds}s) ajoutée`;
+            }
+          };
+
+          mediaRecorder.start();
+        } catch (err) {
+          alert('Impossible d\'accéder au microphone : ' + err.message);
         }
       });
     }

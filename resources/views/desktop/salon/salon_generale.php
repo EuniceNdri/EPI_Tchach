@@ -229,6 +229,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
   <!-- ==============================================================
    * 2. SIDEBAR GAUCHE UNIFIÉE (Navigation Campus - Style Image 2)
    * ============================================================== -->
+  <div class="campus-layout">
   <?php 
     $activeNav = 'salon';
     include ROOT_PATH . '/resources/views/desktop/partials/desktop-sidebar.php'; 
@@ -1150,6 +1151,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
 
       </div>
     </main>
+  </div>
   </div>
 
   <!-- ============================================================
