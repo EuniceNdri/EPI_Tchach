@@ -7,11 +7,15 @@
   const baseUrl = document.body.dataset.baseUrl || '';
   const csrfToken = rail.dataset.storyCsrf || '';
   const author = document.getElementById('storyViewerAuthor');
+  const authorAvatar = document.getElementById('storyViewerAvatar');
+  const authorTime = document.getElementById('storyViewerTime');
   const content = document.getElementById('storyViewerContent');
   const progress = document.getElementById('storyProgress');
   const viewButton = document.getElementById('storyViewersButton');
   const viewersList = document.getElementById('storyViewersList');
   const deleteButton = document.getElementById('storyDeleteButton');
+  const storyImagePreview = document.getElementById('storyImagePreview');
+  const filterButtons = document.querySelectorAll('[data-story-filter]');
   const groups = Array.from(document.querySelectorAll('[data-story-group]')).map((button) => {
     try {
       return { button, group: JSON.parse(button.dataset.storyGroup || '{}') };
@@ -64,12 +68,36 @@
     return groups[groupIndex]?.group.stories?.[storyIndex] || null;
   }
 
+  function formatTimeAgo(dateStr) {
+    if (!dateStr) return '';
+    const date = new Date(dateStr.replace(' ', 'T'));
+    if (isNaN(date.getTime())) return dateStr;
+    const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+    if (diffSec < 60) return 'À l’instant';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `Il y a ${diffMin} min`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `Il y a ${diffHours} h`;
+    return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+
   async function showStory() {
     const entry = groups[groupIndex];
     const story = currentStory();
     if (!entry || !story) return closeViewer();
 
     author.textContent = entry.group.name || 'Utilisateur';
+    if (authorAvatar) {
+      if (entry.group.avatar_url) {
+        authorAvatar.innerHTML = `<img src="${baseUrl}/public/${entry.group.avatar_url.replace(/^\/+/, '')}" alt="" />`;
+      } else {
+        const initial = (entry.group.name || 'U').charAt(0).toUpperCase();
+        authorAvatar.textContent = initial;
+      }
+    }
+    if (authorTime) {
+      authorTime.textContent = formatTimeAgo(story.created_at);
+    }
     content.replaceChildren();
     viewersList.hidden = true;
     viewersList.replaceChildren();
@@ -201,11 +229,52 @@
     if (event.key === 'ArrowLeft') previousStory();
     if (event.key === 'Escape') closeViewer();
   });
+  let activeFilter = 'all';
+  function applyStoryFilter(filter) {
+    activeFilter = filter;
+    filterButtons.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.storyFilter === filter);
+    });
+    groups.forEach(({ button, group }) => {
+      let visible = true;
+      if (filter === 'friends') {
+        const hasAmis = group.is_owner || (group.stories || []).some((s) => s.visibility === 'amis');
+        visible = Boolean(hasAmis);
+      } else if (filter === 'zones') {
+        const hasPublic = (group.stories || []).some((s) => s.visibility === 'public');
+        visible = Boolean(hasPublic);
+      }
+      button.style.display = visible ? '' : 'none';
+    });
+  }
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyStoryFilter(btn.dataset.storyFilter || 'all');
+    });
+  });
+
   document.getElementById('storyImage')?.addEventListener('change', (event) => {
     const file = event.target.files?.[0];
     if (file && file.size > 10 * 1024 * 1024) {
       event.target.value = '';
       window.alert('L’image ne doit pas dépasser 10 Mo.');
+      if (storyImagePreview) {
+        storyImagePreview.hidden = true;
+        storyImagePreview.replaceChildren();
+      }
+      return;
+    }
+    if (storyImagePreview) {
+      if (file && file.type.startsWith('image/')) {
+        const previewUrl = URL.createObjectURL(file);
+        storyImagePreview.innerHTML = `<img src="${previewUrl}" alt="Aperçu de la story" />`;
+        storyImagePreview.hidden = false;
+      } else {
+        storyImagePreview.hidden = true;
+        storyImagePreview.replaceChildren();
+      }
     }
   });
 })();

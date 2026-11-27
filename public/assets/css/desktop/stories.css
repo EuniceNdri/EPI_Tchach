@@ -304,3 +304,105 @@
     padding: 14px;
   }
 }
+
+
+/* ============================================================
+ * FILTRES & AMÉLIORATIONS VIEWER STORIES
+ * ============================================================ */
+
+/* Filtres de la visionneuse */
+.story-viewer-filters {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(0, 0, 0, .2);
+  z-index: 2;
+}
+
+.story-filter-btn {
+  padding: 5px 14px;
+  border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 20px;
+  background: transparent;
+  color: rgba(255, 255, 255, .7);
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s;
+}
+
+.story-filter-btn.is-active,
+.story-filter-btn:hover {
+  border-color: #11a18f;
+  background: rgba(17, 161, 143, .25);
+  color: #fff;
+}
+
+/* En-tête avec avatar auteur et temps */
+.story-viewer-author-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.story-viewer-author-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #11a18f;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: .85rem;
+  border: 2px solid #fff;
+}
+
+.story-viewer-author-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-viewer-time {
+  font-size: .72rem;
+  color: rgba(255, 255, 255, .65);
+}
+
+/* Badges source sur les bulles de stories */
+.story-source-badge {
+  display: block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(17, 161, 143, .15);
+  color: #087f72;
+  font-size: .62rem;
+  font-weight: 700;
+  text-align: center;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-source-badge.public {
+  background: rgba(254, 166, 25, .15);
+  color: #855300;
+}
+
+/* Prévisualisation image dans le formulaire de création de story */
+.story-image-preview {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.story-image-preview img {
+  max-height: 160px;
+  max-width: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid #d5dde5;
+}

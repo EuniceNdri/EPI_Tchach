@@ -202,25 +202,46 @@ class Attachment
 
     public static function resolveStoredPath(string $relativePath): ?string
     {
-        if (preg_match('#^private/attachments/([a-f0-9]{32}\.[a-z0-9]{1,5})$#', $relativePath, $matches)) {
-            $directory = realpath(self::storageDirectory());
+        $normalized = ltrim(str_replace('\\', '/', trim($relativePath)), '/');
+        if ($normalized === '' || str_contains($normalized, '..')) {
+            return null;
+        }
+
+        if (preg_match('#^private/attachments/([a-f0-9]{32}\.[a-z0-9]{1,5})$#', $normalized, $matches)) {
             $publicDirectory = realpath(ROOT_PATH . '/public');
-            $filePath = $directory === false ? false : realpath($directory . DIRECTORY_SEPARATOR . $matches[1]);
-            if ($directory !== false && $publicDirectory !== false
-                && $directory !== $publicDirectory
-                && !str_starts_with($directory, $publicDirectory . DIRECTORY_SEPARATOR)
-                && $filePath !== false
-                && str_starts_with($filePath, $directory . DIRECTORY_SEPARATOR)
-                && is_file($filePath)) {
-                return $filePath;
+            $candidateDirs = [
+                self::storageDirectory(),
+                ROOT_PATH . '/storage/attachments',
+            ];
+            foreach ($candidateDirs as $candidateDir) {
+                $directory = realpath($candidateDir);
+                $filePath = $directory === false ? false : realpath($directory . DIRECTORY_SEPARATOR . $matches[1]);
+                if ($directory !== false && $publicDirectory !== false
+                    && $directory !== $publicDirectory
+                    && !str_starts_with($directory, $publicDirectory . DIRECTORY_SEPARATOR)
+                    && $filePath !== false
+                    && str_starts_with($filePath, $directory . DIRECTORY_SEPARATOR)
+                    && is_file($filePath)) {
+                    return $filePath;
+                }
             }
 
             return null;
         }
 
-        if (preg_match('#^/?uploads/([a-zA-Z0-9][a-zA-Z0-9._-]{0,254})$#', $relativePath, $matches)) {
+        if (preg_match('#^(?:public/)?uploads/([a-zA-Z0-9._/-]{1,255})$#', $normalized, $matches)) {
             $directory = realpath(ROOT_PATH . '/public/uploads');
             $filePath = $directory === false ? false : realpath($directory . DIRECTORY_SEPARATOR . $matches[1]);
+            if ($directory !== false && $filePath !== false
+                && str_starts_with($filePath, $directory . DIRECTORY_SEPARATOR)
+                && is_file($filePath)) {
+                return $filePath;
+            }
+        }
+
+        if (preg_match('#^(?:storage/)?(stories/[a-zA-Z0-9._/-]{1,255})$#', $normalized, $matches)) {
+            $directory = realpath(ROOT_PATH . '/storage/stories');
+            $filePath = $directory === false ? false : realpath(ROOT_PATH . '/storage/' . $matches[1]);
             if ($directory !== false && $filePath !== false
                 && str_starts_with($filePath, $directory . DIRECTORY_SEPARATOR)
                 && is_file($filePath)) {

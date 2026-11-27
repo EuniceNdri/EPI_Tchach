@@ -91,15 +91,21 @@ class AttachmentController
             }
         } else {
             $catActive = $attachment['category_active'] === null || (int)$attachment['category_active'] === 1;
-            if ($canViewAll && (int)$attachment['zone_active'] === 1 && $catActive) {
+            $isGeneralZone = $attachment['zone_id'] === null || (int)$attachment['zone_id'] === 0;
+            $zoneActive = $isGeneralZone || (int)$attachment['zone_active'] === 1;
+            if ($canViewAll && $zoneActive && $catActive) {
                 $hasZoneAccess = true;
-            } elseif ((int)$attachment['zone_active'] === 1 && $catActive
+            } elseif ($zoneActive && $catActive
                 && !(bool)$attachment['publication_reported'] && !(bool)($attachment['comment_reported'] ?? false)) {
-                $membership = $pdo->prepare(
-                    'SELECT 1 FROM appartenance_zones WHERE utilisateur_id = :user_id AND zone_id = :zone_id LIMIT 1'
-                );
-                $membership->execute(['user_id' => $userId, 'zone_id' => (int)$attachment['zone_id']]);
-                $hasZoneAccess = (bool)$membership->fetchColumn();
+                if ($isGeneralZone) {
+                    $hasZoneAccess = true;
+                } else {
+                    $membership = $pdo->prepare(
+                        'SELECT 1 FROM appartenance_zones WHERE utilisateur_id = :user_id AND zone_id = :zone_id LIMIT 1'
+                    );
+                    $membership->execute(['user_id' => $userId, 'zone_id' => (int)$attachment['zone_id']]);
+                    $hasZoneAccess = (bool)$membership->fetchColumn();
+                }
             }
         }
         if (!$hasZoneAccess) {
@@ -114,6 +120,19 @@ class AttachmentController
 
         $filePath = Attachment::resolveStoredPath((string)$attachment['chemin_fichier']);
         if ($filePath === null) {
+            if ($inline && str_starts_with((string)$attachment['type_mime'], 'image/')) {
+                header('Content-Type: image/svg+xml');
+                header('Cache-Control: public, max-age=3600');
+                $safeName = htmlspecialchars((string)$attachment['nom_fichier'], ENT_QUOTES, 'UTF-8');
+                echo '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" viewBox="0 0 400 260">'
+                    . '<rect width="400" height="260" fill="#f1f5f9" rx="12"/>'
+                    . '<text x="50%" y="45%" text-anchor="middle" fill="#94a3b8" font-size="32" font-family="sans-serif">🖼️</text>'
+                    . '<text x="50%" y="65%" text-anchor="middle" fill="#64748b" font-size="14" font-weight="600" font-family="sans-serif">'
+                    . $safeName
+                    . '</text>'
+                    . '</svg>';
+                exit;
+            }
             http_response_code(404);
             exit('Fichier indisponible.');
         }

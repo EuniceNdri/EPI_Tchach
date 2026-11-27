@@ -384,7 +384,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             <?php endforeach; ?>
           </div>
           <span class="campus-online-text">
-            <strong><?= count($onlineUsers) ?: '142' ?> étudiants</strong> connectés
+            <strong><?= count($onlineUsers) ?> étudiants</strong> connectés
           </span>
         </div>
       </div>
@@ -406,6 +406,19 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             $initials = strtoupper(mb_substr((string)($group['name'] ?? 'E'), 0, 1));
             $avatarPath = !empty($group['avatar_url']) ? url('public/' . ltrim((string)$group['avatar_url'], '/')) : '';
           ?>
+            <?php
+              $hasAmisStory = false;
+              if (!empty($group['stories'])) {
+                foreach ($group['stories'] as $s) {
+                  if (isset($s['visibility']) && $s['visibility'] === 'amis') {
+                    $hasAmisStory = true;
+                    break;
+                  }
+                }
+              }
+              $badgeClass = $hasAmisStory ? '' : ' public';
+              $badgeLabel = $hasAmisStory ? 'Ami' : 'Public';
+            ?>
             <button type="button" class="story-bubble<?= !empty($group['is_owner']) ? ' is-owner' : '' ?>" data-story-group="<?= htmlspecialchars((string)$groupJson, ENT_QUOTES, 'UTF-8') ?>">
               <span class="story-avatar<?= empty($group['has_unseen']) && empty($group['is_owner']) ? ' is-viewed' : '' ?>">
                 <?php if ($avatarPath !== ''): ?>
@@ -415,6 +428,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                 <?php endif; ?>
               </span>
               <span class="story-bubble-name"><?= !empty($group['is_owner']) ? 'Votre story' : htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
+              <span class="story-source-badge<?= $badgeClass ?>"><?= $badgeLabel ?></span>
             </button>
           <?php endforeach; ?>
           <?php if (!$storyGroups): ?>
@@ -486,38 +500,22 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                   <a href="<?= $base ?>/salon?tag=<?= (int)$tag['id'] ?>" class="campus-tag-item">
                     <div class="campus-tag-top">
                       <span class="campus-tag-name">#<?= htmlspecialchars($tag['nom']) ?></span>
-                      <span class="campus-tag-count"><?= rand(25, 180) ?> posts</span>
+                      <span class="campus-tag-count"><?= (int)($tag['publications_count'] ?? 0) ?> posts</span>
                     </div>
                     <span class="campus-tag-desc">Discussions & partages actifs</span>
                   </a>
                 <?php endforeach; ?>
               <?php else: ?>
-                <a href="<?= $base ?>/salon" class="campus-tag-item">
-                  <div class="campus-tag-top">
-                    <span class="campus-tag-name">#StageFinDétudes</span>
-                    <span class="campus-tag-count">184 posts</span>
-                  </div>
-                  <span class="campus-tag-desc">Offres tech, retours d’entretiens & conventions</span>
-                </a>
-                <a href="<?= $base ?>/salon" class="campus-tag-item">
-                  <div class="campus-tag-top">
-                    <span class="campus-tag-name">#PartielsS2</span>
-                    <span class="campus-tag-count">96 posts</span>
-                  </div>
-                  <span class="campus-tag-desc">Planning des amphis et fiches de synthèse</span>
-                </a>
-                <a href="<?= $base ?>/salon" class="campus-tag-item">
-                  <div class="campus-tag-top">
-                    <span class="campus-tag-name">#ProjetsTutores</span>
-                    <span class="campus-tag-count">52 posts</span>
-                  </div>
-                  <span class="campus-tag-desc">Groupes de développement et soutenance</span>
-                </a>
+                <div class="campus-tag-empty">
+                  <span class="material-symbols-outlined">tag</span>
+                  <p>Aucun sujet brûlant pour le moment</p>
+                </div>
               <?php endif; ?>
             </div>
           </div>
 
           <!-- Carte 3 : Agenda de la semaine -->
+          <!-- TODO: rendre dynamique quand la table événements sera créée -->
           <div class="campus-widget-card">
             <div class="campus-widget-header-row">
               <span class="campus-widget-label">Événements de la semaine</span>
@@ -1066,31 +1064,9 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                   </div>
                 <?php endforeach; ?>
               <?php else: ?>
-                <div class="campus-online-row">
-                  <div class="campus-online-user-info">
-                    <div class="campus-user-avatar-sm">
-                      <span class="campus-avatar-fallback">SK</span>
-                      <span class="campus-online-dot"></span>
-                    </div>
-                    <div class="campus-online-text-wrap">
-                      <strong class="campus-online-name">Sarah Koné</strong>
-                      <span class="campus-online-status-text">BTS IDA • Dispo entraide</span>
-                    </div>
-                  </div>
-                  <a href="<?= $base ?>/messages" class="campus-chat-icon-btn"><span class="material-symbols-outlined">chat</span></a>
-                </div>
-                <div class="campus-online-row">
-                  <div class="campus-online-user-info">
-                    <div class="campus-user-avatar-sm">
-                      <span class="campus-avatar-fallback">MK</span>
-                      <span class="campus-online-dot"></span>
-                    </div>
-                    <div class="campus-online-text-wrap">
-                      <strong class="campus-online-name">Momo Kouassi</strong>
-                      <span class="campus-online-status-text">Licence Info • En révision</span>
-                    </div>
-                  </div>
-                  <a href="<?= $base ?>/messages" class="campus-chat-icon-btn"><span class="material-symbols-outlined">chat</span></a>
+                <div class="campus-online-empty">
+                  <span class="material-symbols-outlined">group_off</span>
+                  <p>Aucun camarade en ligne</p>
                 </div>
               <?php endif; ?>
             </div>
@@ -1107,30 +1083,30 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               <span class="material-symbols-outlined icon-teal">explore</span>
             </div>
             <div class="campus-recommended-zones">
-              <div class="campus-recommend-box">
-                <div class="campus-recommend-info">
-                  <strong>🚀 Projets Startups & Entreprenariat</strong>
-                  <span>320 membres • 14 publications/jour</span>
+              <?php if (!empty($allZones)): ?>
+                <?php foreach (array_slice($allZones, 0, 3) as $zone): ?>
+                  <div class="campus-recommend-box">
+                    <div class="campus-recommend-info">
+                      <strong><?= htmlspecialchars($zone['nom'] ?? $zone['name'] ?? 'Zone') ?></strong>
+                      <span><?= (int)($zone['members_count'] ?? 0) ?> membres</span>
+                    </div>
+                    <a href="<?= $base ?>/salon?zone=<?= (int)($zone['id'] ?? 0) ?>" class="campus-join-btn">
+                      <span class="material-symbols-outlined">group_add</span>
+                      <span>Rejoindre la zone</span>
+                    </a>
+                  </div>
+                <?php endforeach; ?>
+              <?php else: ?>
+                <div class="campus-zones-empty">
+                  <span class="material-symbols-outlined">explore</span>
+                  <p>Explorez les zones</p>
                 </div>
-                <a href="<?= $base ?>/salon" class="campus-join-btn">
-                  <span class="material-symbols-outlined">group_add</span>
-                  <span>Rejoindre la zone</span>
-                </a>
-              </div>
-              <div class="campus-recommend-box">
-                <div class="campus-recommend-info">
-                  <strong>🌿 Éco-Campus & Entraide Étudiante</strong>
-                  <span>145 membres • 5 publications/semaine</span>
-                </div>
-                <a href="<?= $base ?>/salon" class="campus-join-btn outline">
-                  <span class="material-symbols-outlined">group_add</span>
-                  <span>Rejoindre la zone</span>
-                </a>
-              </div>
+              <?php endif; ?>
             </div>
           </div>
 
           <!-- Carte 3 : Focus Événement BDE -->
+          <!-- TODO: rendre dynamique quand la table événements sera créée -->
           <div class="campus-bde-banner">
             <div class="campus-bde-glow"></div>
             <div class="campus-bde-countdown">
@@ -1221,6 +1197,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
       <textarea id="storyText" name="texte" maxlength="300" rows="4" placeholder="Quoi de neuf sur le campus ?"></textarea>
       <label for="storyImage">Ajouter une image <span>(JPG, PNG ou WEBP, 10 Mo max.)</span></label>
       <input id="storyImage" name="image" type="file" accept="image/jpeg,image/png,image/webp" />
+      <div id="storyImagePreview" class="story-image-preview" hidden></div>
       <label for="storyVisibility">Qui peut voir votre story ?</label>
       <select id="storyVisibility" name="visibilite">
         <option value="amis">Mes amis</option>
@@ -1234,8 +1211,19 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
     <div class="story-viewer">
       <div class="story-progress" id="storyProgress"></div>
       <div class="story-viewer-header">
-        <div class="story-viewer-author" id="storyViewerAuthor"></div>
+        <div class="story-viewer-author-wrap">
+          <div class="story-viewer-author-avatar" id="storyViewerAvatar"></div>
+          <div>
+            <div class="story-viewer-author" id="storyViewerAuthor"></div>
+            <div class="story-viewer-time" id="storyViewerTime"></div>
+          </div>
+        </div>
         <button type="button" data-close-story-dialog aria-label="Fermer la story">×</button>
+      </div>
+      <div class="story-viewer-filters" id="storyViewerFilters">
+        <button type="button" class="story-filter-btn is-active" data-story-filter="all">Tous</button>
+        <button type="button" class="story-filter-btn" data-story-filter="friends">👥 Amis</button>
+        <button type="button" class="story-filter-btn" data-story-filter="zones">🏷️ Zones</button>
       </div>
       <div class="story-viewer-content" id="storyViewerContent"></div>
       <button type="button" class="story-viewer-nav previous" id="storyPrevious" aria-label="Story précédente">‹</button>

@@ -354,17 +354,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 files.forEach((file, index) => {
                     const item = document.createElement("div");
                     item.className = "epi-file-pill";
-                    item.style.padding = "0.4rem 0.75rem";
+                    item.style.padding = "0.5rem 0.85rem";
+                    item.style.display = "flex";
+                    item.style.alignItems = "center";
+                    item.style.gap = "0.75rem";
                     if (file.type.startsWith("image/")) {
                         const image = document.createElement("img");
                         const objectUrl = URL.createObjectURL(file);
                         previewObjectUrls.add(objectUrl);
                         image.src = objectUrl;
                         image.alt = `Aperçu de ${file.name}`;
-                        image.style.width = "32px";
-                        image.style.height = "32px";
-                        image.style.borderRadius = "4px";
+                        image.style.width = "64px";
+                        image.style.height = "64px";
+                        image.style.borderRadius = "8px";
                         image.style.objectFit = "cover";
+                        image.style.border = "1px solid rgba(0,0,0,0.1)";
                         item.append(image);
                     } else {
                         const icon = document.createElement("span");
@@ -483,10 +487,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
             }
 
-            // Mise à jour de l'affichage du sondage
+            // Mise à jour de l'affichage du compositeur selon le type (discussion, sondage, annonce)
             const updatePollComposer = () => {
                 if (!publicationType || !pollOptionsFields) return;
-                const isPoll = publicationType.value === "question";
+                const isPoll = publicationType.value === "question" || publicationType.value === "sondage";
+                const isAnnouncement = publicationType.value === "annonce";
                 pollOptionsFields.hidden = !isPoll;
                 pollOptionsFields.querySelectorAll("input[name='options[]']").forEach((input) => {
                     input.required = isPoll;
@@ -494,8 +499,20 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
                 const content = document.getElementById("salonPostContent");
                 const contentLabel = document.getElementById("salonContentLabel");
-                if (contentLabel) contentLabel.textContent = isPoll ? "Votre question" : "Votre message";
-                if (content) content.placeholder = isPoll ? "Posez une question à la communauté..." : "Partagez une question, une idée ou une ressource...";
+                const titleInput = document.getElementById("salonPostTitle");
+                if (contentLabel) {
+                    contentLabel.textContent = isPoll ? "Votre question" : (isAnnouncement ? "Contenu de l’annonce" : "Votre message");
+                }
+                if (titleInput) {
+                    titleInput.placeholder = isAnnouncement 
+                        ? "Titre de l’annonce officielle..." 
+                        : (isPoll ? "Question du sondage..." : "Titre de votre publication");
+                }
+                if (content) {
+                    content.placeholder = isAnnouncement 
+                        ? "Détaillez votre annonce importante pour la communauté campus..." 
+                        : (isPoll ? "Précisez votre sondage ou ajoutez du contexte..." : "Partagez une question, un cours ou une idée...");
+                }
                 updatePostSubmitState();
             };
             publicationType?.addEventListener("change", updatePollComposer);
@@ -660,6 +677,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     if (isReacted) {
                         reactionButton.classList.add("is-voted", `is-reacted-${newReaction}`);
+
+                        // Animation de réaction
+                        reactionButton.classList.add('is-animating');
+                        const emoji = fbEmojis[newReaction] || '👍';
+                        const particle = document.createElement('span');
+                        particle.className = 'reaction-float-particle';
+                        particle.textContent = emoji;
+                        reactionButton.style.position = 'relative';
+                        reactionButton.appendChild(particle);
+                        setTimeout(() => {
+                            particle.remove();
+                            reactionButton.classList.remove('is-animating');
+                        }, 800);
                     }
 
                     // Mise à jour de l'icône dans le bouton
@@ -1013,42 +1043,47 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const buildCommentHtml = (c, isPinned = false, pinLabel = "") => {
-    const avatarHtml = renderAvatarHtml(c.prenom, c.nom, c.author_avatar, 28);
+    const avatarHtml = renderAvatarHtml(c.prenom, c.nom, c.author_avatar, 34);
     const likes = Number(c.likes_count || 0);
     const userLiked = Boolean(c.user_liked);
-    const likeIcon = userLiked ? '❤️' : '🤍';
-    const cardClass = isPinned ? 'drawer-pinned-card' : 'drawer-comment-card';
+    const cardClass = isPinned ? 'drawer-comment-card is-pinned' : 'drawer-comment-card';
 
-    const pinBadgeHtml = isPinned
-      ? `<div class="drawer-pinned-badge">📌 ${pinLabel}</div>`
-      : '';
+    const roleBadge = c.role === 'administrateur'
+      ? '<span class="drawer-comment-author-role">Admin</span>'
+      : c.role === 'professeur'
+        ? '<span class="drawer-comment-author-role" style="background:rgba(99,102,241,.1);color:#6366f1;">Prof</span>'
+        : (c.role === 'delegue_general' || c.role === 'delegue_de_classe')
+          ? '<span class="drawer-comment-author-role" style="background:rgba(254,166,25,.1);color:#855300;">Délégué</span>'
+          : '';
+
+    const timeAgo = c.date_creation || '';
 
     return `
       <div class="${cardClass}" data-comment-id="${c.id}" data-live-comment-id="${c.id}">
-        ${pinBadgeHtml}
         <div class="drawer-comment-header">
-          <div style="display:flex; align-items:center; gap:0.5rem;">
+          <div class="drawer-comment-avatar">
             ${avatarHtml}
-            <div style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;">
-              <span class="drawer-comment-author">${c.prenom || ''} ${c.nom || ''}</span>
-              ${c.role === 'administrateur' ? '<span class="campus-user-badge badge-admin"><span class="material-symbols-outlined badge-icon">admin_panel_settings</span>Admin</span>' : (c.role === 'professeur' ? '<span class="campus-user-badge badge-prof"><span class="material-symbols-outlined badge-icon">school</span>Prof</span>' : (c.role === 'delegue_general' || c.role === 'delegue_de_classe' ? '<span class="campus-user-badge badge-delegue"><span class="material-symbols-outlined badge-icon">badge</span>Délégué</span>' : ''))}
-            </div>
           </div>
-          <span class="drawer-comment-time">${c.date_creation || ''}</span>
+          <div class="drawer-comment-author-info">
+            <div class="drawer-comment-author-name">
+              ${c.prenom || ''} ${c.nom || ''}
+              ${roleBadge}
+            </div>
+            <span class="drawer-comment-time">${timeAgo}</span>
+          </div>
         </div>
-        <p class="drawer-comment-text">${(c.contenu || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
+        <div class="drawer-comment-body">${(c.contenu || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
         <div class="drawer-comment-actions">
           <button type="button" class="drawer-comment-action-btn ${userLiked ? 'is-voted' : ''}" data-toggle-reaction data-target-type="commentaire" data-target-id="${c.id}" data-current-reaction="${userLiked ? 'like' : ''}" aria-label="Aimer ce commentaire">
-            <span class="epi-btn-reaction-icon">${likeIcon}</span>
+            <span class="material-symbols-outlined" style="font-size:16px;${userLiked ? 'font-variation-settings:\'FILL\' 1;color:#087f72;' : ''}">${userLiked ? 'favorite' : 'thumb_up'}</span>
             <span data-live-comment-likes>${likes}</span>
           </button>
           <button type="button" class="drawer-comment-action-btn drawer-reply-btn" data-reply-author="${c.prenom || ''}">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+            <span class="material-symbols-outlined" style="font-size:16px;">reply</span>
             <span>Répondre</span>
           </button>
-          <button type="button" class="drawer-comment-action-btn btn-report-trigger" data-report-type="commentaire" data-report-id="${c.id}" data-report-title="${(c.prenom || '') + ' ' + (c.nom || '')}" title="Signaler ce commentaire" style="margin-left:auto; color:#ef4444; background:rgba(239,68,68,0.06); padding:3px 8px; border-radius:5px;">
-            <span class="material-symbols-outlined" style="font-size:14px; vertical-align:middle;">flag</span>
-            <span>Signaler</span>
+          <button type="button" class="drawer-comment-action-btn btn-report-trigger" data-report-type="commentaire" data-report-id="${c.id}" data-report-title="${(c.prenom || '') + ' ' + (c.nom || '')}" title="Signaler ce commentaire" style="margin-left:auto;color:#ef4444;">
+            <span class="material-symbols-outlined" style="font-size:14px;">flag</span>
           </button>
         </div>
       </div>
@@ -1106,8 +1141,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
       let attachmentsHtml = "";
       if (Array.isArray(data.attachments) && data.attachments.length > 0) {
-        attachmentsHtml = `<div style="display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.75rem;">` +
-          data.attachments.map(att => `<a href="${att.download_url}" class="campus-doc-btn" style="padding:0.3rem 0.6rem; font-size:0.75rem;" target="_blank">📎 ${att.name}</a>`).join("") +
+        attachmentsHtml = `<div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">` +
+          data.attachments.map(att => {
+            const isImage = (att.type && att.type.startsWith('image/')) || /\.(jpe?g|png|gif|webp)$/i.test(att.name || '');
+            const viewUrl = (att.download_url || '').replace('/attachment/download/', '/attachment/view/');
+            if (isImage) {
+              return `<a href="${viewUrl}" target="_blank" rel="noopener" class="campus-image-lightbox-link" title="${att.name}" style="display:block; max-width:240px; max-height:160px; border-radius:10px; overflow:hidden; border:1px solid #e2e8f0;">
+                <img src="${viewUrl}" alt="${att.name}" loading="lazy" style="width:100%; height:auto; max-height:160px; object-fit:cover; display:block;" />
+              </a>`;
+            }
+            return `<a href="${att.download_url}" class="campus-doc-btn" style="padding:0.4rem 0.8rem; font-size:0.78rem; display:inline-flex; align-items:center; gap:5px; border-radius:8px;" target="_blank">📄 ${att.name}</a>`;
+          }).join("") +
           `</div>`;
       }
 
