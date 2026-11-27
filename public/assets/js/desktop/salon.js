@@ -76,7 +76,11 @@ document.addEventListener("DOMContentLoaded", () => {
                                     if (icon) {
                                         icon.innerHTML = userReaction
                                             ? fbEmojis[userReaction] || fbEmojis.like
-                                            : fbDefaultArrow;
+                                            : fbDefaultIcon;
+                                    }
+                                    const label = likeButton.querySelector(".campus-reaction-label");
+                                    if (label) {
+                                        label.textContent = userReaction && fbLabels[userReaction] ? fbLabels[userReaction] : "J’aime";
                                     }
                                 }
                             });
@@ -617,6 +621,30 @@ document.addEventListener("DOMContentLoaded", () => {
                 handleFacebookReaction(targetId, targetType, reactionToSend, reactionButton);
             });
 
+            // Maintien actif et fluide du sélecteur d'emojis Facebook (évite la disparition au survol)
+            let reactionHoverTimer = null;
+            document.addEventListener("mouseover", (event) => {
+                const container = event.target.closest(".epi-reaction-container");
+                if (container) {
+                    if (reactionHoverTimer) clearTimeout(reactionHoverTimer);
+                    document.querySelectorAll(".epi-reaction-container.picker-open").forEach((c) => {
+                        if (c !== container) c.classList.remove("picker-open");
+                    });
+                    container.classList.add("picker-open");
+                }
+            });
+            document.addEventListener("mouseout", (event) => {
+                const container = event.target.closest(".epi-reaction-container");
+                if (container) {
+                    const related = event.relatedTarget;
+                    if (related && container.contains(related)) return;
+                    if (reactionHoverTimer) clearTimeout(reactionHoverTimer);
+                    reactionHoverTimer = setTimeout(() => {
+                        container.classList.remove("picker-open");
+                    }, 400);
+                }
+            });
+
             const fbEmojis = {
                 like: "👍",
                 jadore: "❤️",
@@ -635,7 +663,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 triste: "Triste"
             };
 
-            const fbDefaultArrow = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>`;
+            const fbDefaultIcon = `<span class="material-symbols-outlined" style="font-size:18px;">thumb_up</span>`;
 
             async function handleFacebookReaction(targetId, targetType, requestedType, reactionButton) {
                 if (!targetId || !targetType || !reactionButton) return;
@@ -698,8 +726,12 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (isReacted && fbEmojis[newReaction]) {
                             iconSpan.textContent = fbEmojis[newReaction];
                         } else {
-                            iconSpan.innerHTML = fbDefaultArrow;
+                            iconSpan.innerHTML = fbDefaultIcon;
                         }
+                    }
+                    const labelSpan = reactionButton.querySelector(".campus-reaction-label");
+                    if (labelSpan) {
+                        labelSpan.textContent = isReacted && fbLabels[newReaction] ? fbLabels[newReaction] : "J’aime";
                     }
 
                     // Total des votes
@@ -1103,7 +1135,9 @@ document.addEventListener("DOMContentLoaded", () => {
     commentsDrawer.hidden = false;
     commentsDrawer.classList.add("is-open");
     drawerPublicationIdInput.value = publicationId;
-    drawerFullViewLink.href = `${baseUrl}/publication/${publicationId}`;
+    if (drawerFullViewLink) {
+      drawerFullViewLink.href = `${baseUrl}/publication/${publicationId}`;
+    }
     if (drawerCommentsHeaderCount) drawerCommentsHeaderCount.textContent = "Commentaires (...)";
     drawerPostTitle.textContent = "Publication : « Chargement... »";
     drawerPostTitle.title = "Publication";
@@ -1299,17 +1333,15 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // 2. Clic sur le titre de la publication dans le fil si c'est une discussion
+    // 2. Clic sur le titre de la publication dans le fil (tous types : discussion, sondage, annonce)
     const postTitleLink = e.target.closest(".campus-post-title-link");
     if (postTitleLink) {
+      e.preventDefault();
       const postCard = postTitleLink.closest(".campus-post-card");
-      if (postCard && postCard.dataset.postType === "discussion") {
-        e.preventDefault();
-        const pubId = postCard.dataset.livePublicationId || postCard.dataset.publicationCard;
-        if (pubId) {
-          openDiscussionDrawer(pubId);
-          return;
-        }
+      const pubId = postTitleLink.dataset.openDrawerDiscussion || postCard?.dataset.livePublicationId || postCard?.dataset.publicationCard;
+      if (pubId) {
+        openDiscussionDrawer(pubId);
+        return;
       }
     }
 
@@ -1398,5 +1430,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (submitBtn) submitBtn.disabled = false;
       }
     });
+  }
+
+  // Ouverture automatique du panneau latéral si l'URL contient ?discussion=X ou ?publication=X
+  const urlSearchParams = new URLSearchParams(window.location.search);
+  const targetDiscussionId = urlSearchParams.get("discussion") || urlSearchParams.get("publication");
+  if (targetDiscussionId) {
+    setTimeout(() => {
+      openDiscussionDrawer(targetDiscussionId);
+    }, 250);
   }
 });

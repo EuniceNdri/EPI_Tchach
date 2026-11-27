@@ -768,6 +768,11 @@ class PublicationController {
         $socialModel = new Social($this->pdo);
         $unreadMessagesCount = $socialModel->getUnreadMessageCount($userId);
 
+        if (!$this->isAjaxRequest()) {
+            header('Location: ' . url('salon?discussion=' . $publicationId));
+            exit;
+        }
+
         require getViewPath('publication/show.php');
     }
 

@@ -11,11 +11,19 @@ final class Story
         $statement = $this->pdo->prepare(
             "SELECT s.id, s.utilisateur_id, s.type_contenu, s.texte, s.image_url,
                     s.visibilite, s.date_creation, s.date_expiration,
-                    u.prenom, u.nom, u.avatar_url,
+                    u.prenom, u.nom, u.avatar_url, u.filiere, u.classe, u.role,
                     EXISTS(
                         SELECT 1 FROM story_vues sv
                         WHERE sv.story_id = s.id AND sv.utilisateur_id = :viewer_view
                     ) AS est_vue,
+                    EXISTS(
+                        SELECT 1 FROM amis a
+                        WHERE a.statut = 'accepte'
+                          AND (
+                              (a.utilisateur_id = s.utilisateur_id AND a.ami_id = :friend_check1)
+                              OR (a.ami_id = s.utilisateur_id AND a.utilisateur_id = :friend_check2)
+                          )
+                    ) AS est_ami,
                     (SELECT COUNT(*) FROM story_vues sv2 WHERE sv2.story_id = s.id) AS nombre_vues
              FROM stories s
              JOIN utilisateurs u ON u.id = s.utilisateur_id
@@ -40,6 +48,8 @@ final class Story
         );
         $statement->execute([
             'viewer_view' => $viewerId,
+            'friend_check1' => $viewerId,
+            'friend_check2' => $viewerId,
             'viewer_owner' => $viewerId,
             'friend_viewer' => $viewerId,
             'story_author' => $viewerId,
@@ -54,6 +64,10 @@ final class Story
                     'user_id' => $authorId,
                     'name' => trim($story['prenom'] . ' ' . $story['nom']),
                     'avatar_url' => $story['avatar_url'],
+                    'filiere' => $story['filiere'] ?? '',
+                    'classe' => $story['classe'] ?? '',
+                    'role' => $story['role'] ?? 'etudiant',
+                    'is_friend' => (bool)$story['est_ami'],
                     'is_owner' => $authorId === $viewerId,
                     'has_unseen' => false,
                     'stories' => [],

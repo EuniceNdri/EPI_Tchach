@@ -390,45 +390,81 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
       </div>
 
       <section class="story-rail" aria-label="Stories du campus" data-story-csrf="<?= htmlspecialchars($storyCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
-        <div class="story-rail-heading">
-          <div>
-            <h2>Stories</h2>
-            <p>Photos et messages visibles pendant 24 h</p>
+        <div class="story-rail-top-bar">
+          <div class="story-rail-heading">
+            <div>
+              <h2>Stories du campus</h2>
+              <p>Photos et statuts éphémères visibles 24 h</p>
+            </div>
+            <button type="button" class="story-create-button" id="openStoryComposer">
+              <span class="material-symbols-outlined">add_circle</span>
+              <span>Créer une story</span>
+            </button>
           </div>
-          <button type="button" class="story-create-button" id="openStoryComposer">
-            <span class="material-symbols-outlined">add</span>
-            <span>Ajouter</span>
-          </button>
+
+          <!-- Filtres décoratifs pour trier et reconnaître les statuts -->
+          <div class="story-rail-filters" id="storyRailFilters" role="tablist" aria-label="Filtrer les stories">
+            <button type="button" class="story-rail-filter-btn is-active" data-rail-filter="all">
+              <span class="material-symbols-outlined">apps</span>
+              <span>Tous (<?= count($storyGroups) ?>)</span>
+            </button>
+            <button type="button" class="story-rail-filter-btn" data-rail-filter="amis">
+              <span class="material-symbols-outlined">diversity_3</span>
+              <span>👥 Amis</span>
+            </button>
+            <button type="button" class="story-rail-filter-btn" data-rail-filter="zones">
+              <span class="material-symbols-outlined">explore</span>
+              <span>🌐 Campus / Zones</span>
+            </button>
+            <button type="button" class="story-rail-filter-btn" data-rail-filter="unseen">
+              <span class="material-symbols-outlined">mark_chat_unread</span>
+              <span>⚡ Non vues</span>
+            </button>
+          </div>
         </div>
+
         <div class="story-bubbles">
           <?php foreach ($storyGroups as $group):
             $groupJson = json_encode($group, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
             $initials = strtoupper(mb_substr((string)($group['name'] ?? 'E'), 0, 1));
             $avatarPath = !empty($group['avatar_url']) ? url('public/' . ltrim((string)$group['avatar_url'], '/')) : '';
-          ?>
-            <?php
-              $hasAmisStory = false;
-              if (!empty($group['stories'])) {
-                foreach ($group['stories'] as $s) {
-                  if (isset($s['visibility']) && $s['visibility'] === 'amis') {
-                    $hasAmisStory = true;
-                    break;
-                  }
-                }
+            $stories = is_array($group['stories'] ?? null) ? $group['stories'] : [];
+            $storyCount = count($stories);
+            $isOwner = !empty($group['is_owner']);
+            $isFriend = !empty($group['is_friend']);
+            $hasAmisStory = false;
+            foreach ($stories as $s) {
+              if (isset($s['visibility']) && $s['visibility'] === 'amis') {
+                $hasAmisStory = true;
+                break;
               }
-              $badgeClass = $hasAmisStory ? '' : ' public';
-              $badgeLabel = $hasAmisStory ? 'Ami' : 'Public';
-            ?>
-            <button type="button" class="story-bubble<?= !empty($group['is_owner']) ? ' is-owner' : '' ?>" data-story-group="<?= htmlspecialchars((string)$groupJson, ENT_QUOTES, 'UTF-8') ?>">
-              <span class="story-avatar<?= empty($group['has_unseen']) && empty($group['is_owner']) ? ' is-viewed' : '' ?>">
-                <?php if ($avatarPath !== ''): ?>
-                  <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" />
-                <?php else: ?>
-                  <span><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+            }
+            $filterType = $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'amis' : 'zones');
+            $hasUnseen = !empty($group['has_unseen']);
+          ?>
+            <button type="button" class="story-bubble<?= $isOwner ? ' is-owner' : '' ?>" 
+              data-story-group="<?= htmlspecialchars((string)$groupJson, ENT_QUOTES, 'UTF-8') ?>"
+              data-story-type="<?= $filterType ?>"
+              data-story-unseen="<?= $hasUnseen ? '1' : '0' ?>">
+              <span class="story-avatar-wrap">
+                <span class="story-avatar <?= $isOwner ? 'is-owner-avatar' : ($isFriend || $hasAmisStory ? 'is-friend-avatar' : 'is-zone-avatar') ?><?= !$hasUnseen && !$isOwner ? ' is-viewed' : '' ?>">
+                  <?php if ($avatarPath !== ''): ?>
+                    <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" />
+                  <?php else: ?>
+                    <span><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+                  <?php endif; ?>
+                </span>
+                <?php if ($storyCount > 1): ?>
+                  <span class="story-count-badge" title="<?= $storyCount ?> stories"><?= $storyCount ?></span>
                 <?php endif; ?>
+                <span class="story-origin-badge <?= $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'friend' : 'zone') ?>">
+                  <?= $isOwner ? '⭐' : ($isFriend || $hasAmisStory ? '👥' : '🌐') ?>
+                </span>
               </span>
-              <span class="story-bubble-name"><?= !empty($group['is_owner']) ? 'Votre story' : htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
-              <span class="story-source-badge<?= $badgeClass ?>"><?= $badgeLabel ?></span>
+              <span class="story-bubble-name"><?= $isOwner ? 'Votre story' : htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
+              <span class="story-source-badge <?= $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'friend' : 'public') ?>">
+                <?= $isOwner ? 'Vous' : (!empty($group['filiere']) ? htmlspecialchars((string)$group['filiere']) : ($isFriend || $hasAmisStory ? 'Ami' : 'Campus')) ?>
+              </span>
             </button>
           <?php endforeach; ?>
           <?php if (!$storyGroups): ?>
@@ -763,7 +799,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                 <!-- Corps du message -->
                 <div class="campus-post-body">
                   <h3 class="campus-post-title">
-                    <a href="<?= $base ?>/publication/<?= $postId ?>" class="campus-post-title-link" <?= $postType === 'discussion' ? 'data-open-drawer-discussion="' . $postId . '"' : '' ?>>
+                    <a href="<?= $base ?>/salon?discussion=<?= $postId ?>" class="campus-post-title-link" data-open-drawer-discussion="<?= $postId ?>" title="Voir les commentaires et détails">
                       <?= htmlspecialchars($post['titre']) ?>
                     </a>
                   </h3>
@@ -942,6 +978,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                           else echo '<span class="material-symbols-outlined" style="font-variation-settings: \'FILL\' 1;">thumb_up</span>';
                           ?>
                         </span>
+                        <span class="campus-reaction-label"><?= !empty($post['user_liked']) ? ($uReact === 'jadore' ? 'J’adore' : ($uReact === 'utile' ? 'Utile' : ($uReact === 'haha' ? 'Haha' : ($uReact === 'wouah' ? 'Wouah' : ($uReact === 'triste' ? 'Triste' : 'J’aime'))))) : 'J’aime' ?></span>
                         <span class="campus-reaction-count publication-like-count" data-live-likes><?= (int)$post['likes_count'] ?></span>
                       </button>
                     </div>
@@ -1144,9 +1181,6 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
         <button type="button" id="drawerReportPostBtn" class="drawer-action-btn btn-report-trigger" data-report-type="publication" data-report-id="" data-report-zone="" data-report-title="" title="Signaler cette publication" style="color:#ef4444;" aria-label="Signaler cette publication">
           <span class="material-symbols-outlined" style="font-size:18px;">flag</span>
         </button>
-        <a id="drawerFullViewLink" href="#" class="drawer-action-btn" title="Ouvrir la publication en pleine page" target="_blank" rel="noopener">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-        </a>
         <button type="button" id="closeCommentsDrawerBtn" class="drawer-close-btn" aria-label="Fermer le panneau de discussion" title="Fermer [X]">&times;</button>
       </div>
     </div>
@@ -1209,21 +1243,23 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
 
   <dialog class="story-viewer-dialog" id="storyViewerDialog" aria-label="Visionneuse de stories">
     <div class="story-viewer">
-      <div class="story-progress" id="storyProgress"></div>
+      <div class="story-progress-segments" id="storyProgress"></div>
       <div class="story-viewer-header">
         <div class="story-viewer-author-wrap">
           <div class="story-viewer-author-avatar" id="storyViewerAvatar"></div>
-          <div>
-            <div class="story-viewer-author" id="storyViewerAuthor"></div>
-            <div class="story-viewer-time" id="storyViewerTime"></div>
+          <div class="story-viewer-meta-col">
+            <div class="story-viewer-author-row">
+              <span class="story-viewer-author" id="storyViewerAuthor"></span>
+              <span class="story-viewer-group-pill" id="storyViewerGroup"></span>
+            </div>
+            <div class="story-viewer-subline">
+              <span class="story-viewer-counter" id="storyViewerCounter">Story 1/1</span>
+              <span class="story-viewer-dot">•</span>
+              <span class="story-viewer-time" id="storyViewerTime"></span>
+            </div>
           </div>
         </div>
-        <button type="button" data-close-story-dialog aria-label="Fermer la story">×</button>
-      </div>
-      <div class="story-viewer-filters" id="storyViewerFilters">
-        <button type="button" class="story-filter-btn is-active" data-story-filter="all">Tous</button>
-        <button type="button" class="story-filter-btn" data-story-filter="friends">👥 Amis</button>
-        <button type="button" class="story-filter-btn" data-story-filter="zones">🏷️ Zones</button>
+        <button type="button" class="story-viewer-close-btn" data-close-story-dialog aria-label="Fermer la story">×</button>
       </div>
       <div class="story-viewer-content" id="storyViewerContent"></div>
       <button type="button" class="story-viewer-nav previous" id="storyPrevious" aria-label="Story précédente">‹</button>

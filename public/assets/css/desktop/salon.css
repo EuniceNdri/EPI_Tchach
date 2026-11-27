@@ -2894,33 +2894,52 @@ h1, h2, h3, h4, h5, h6, .font-headline {
 }
 
 /* Reaction Picker Floating */
+.epi-reaction-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 .epi-reaction-picker {
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 4px);
   left: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--campus-surface);
-  border: 1px solid var(--campus-outline);
+  gap: 8px;
+  background: var(--campus-surface, #ffffff);
+  border: 1px solid var(--campus-outline, #cbd5e1);
   border-radius: 40px;
-  padding: 6px 12px;
-  box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.22);
+  padding: 8px 14px;
+  box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.25);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(10px) scale(0.9);
-  transition: all 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  z-index: 100;
+  transform: translateY(8px) scale(0.92);
+  transition: opacity 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), visibility 0.2s;
+  z-index: 1000;
   pointer-events: none;
   white-space: nowrap;
 }
 
-.epi-reaction-container:hover .epi-reaction-picker,
-.epi-reaction-container.picker-open .epi-reaction-picker {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0) scale(1);
+/* Pont invisible pour que la souris ne perde jamais le hover en se déplaçant vers les émojis */
+.epi-reaction-picker::after {
+  content: "";
+  position: absolute;
+  bottom: -22px;
+  left: -15px;
+  right: -15px;
+  height: 26px;
+  background: transparent;
   pointer-events: auto;
+}
+
+.epi-reaction-container:hover .epi-reaction-picker,
+.epi-reaction-container.picker-open .epi-reaction-picker,
+.epi-reaction-picker:hover {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: translateY(0) scale(1) !important;
+  pointer-events: auto !important;
 }
 
 .epi-reaction-option {
@@ -3352,12 +3371,12 @@ body.community-shell .epi-salon-grid.has-rightbar {
   right: 0;
   left: auto;
   bottom: 0;
-  width: 450px;
+  width: 480px;
   max-width: 95vw;
   background: var(--community-surface, #ffffff);
   border-left: 1px solid var(--community-border, #e2e8f0);
   border-right: none;
-  box-shadow: -12px 0 35px rgba(0, 0, 0, 0.15);
+  box-shadow: -15px 0 45px rgba(0, 0, 0, 0.18);
   z-index: 1050;
   display: flex;
   flex-direction: column;

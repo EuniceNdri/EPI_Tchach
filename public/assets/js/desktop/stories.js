@@ -9,13 +9,15 @@
   const author = document.getElementById('storyViewerAuthor');
   const authorAvatar = document.getElementById('storyViewerAvatar');
   const authorTime = document.getElementById('storyViewerTime');
+  const authorGroup = document.getElementById('storyViewerGroup');
+  const authorCounter = document.getElementById('storyViewerCounter');
   const content = document.getElementById('storyViewerContent');
   const progress = document.getElementById('storyProgress');
   const viewButton = document.getElementById('storyViewersButton');
   const viewersList = document.getElementById('storyViewersList');
   const deleteButton = document.getElementById('storyDeleteButton');
   const storyImagePreview = document.getElementById('storyImagePreview');
-  const filterButtons = document.querySelectorAll('[data-story-filter]');
+  const railFilters = document.querySelectorAll('#storyRailFilters [data-rail-filter]');
   const groups = Array.from(document.querySelectorAll('[data-story-group]')).map((button) => {
     try {
       return { button, group: JSON.parse(button.dataset.storyGroup || '{}') };
@@ -31,6 +33,8 @@
   let animationFrame = null;
   const duration = 8000;
 
+  let currentProgressFill = null;
+
   function stopProgress() {
     window.clearTimeout(timer);
     window.cancelAnimationFrame(animationFrame);
@@ -43,7 +47,9 @@
     const started = performance.now();
     const tick = (now) => {
       const percent = Math.min(100, ((now - started) / duration) * 100);
-      progress.style.setProperty('--story-progress', `${percent}%`);
+      if (currentProgressFill) {
+        currentProgressFill.style.width = `${percent}%`;
+      }
       if (percent < 100) animationFrame = window.requestAnimationFrame(tick);
     };
     animationFrame = window.requestAnimationFrame(tick);
@@ -86,6 +92,9 @@
     const story = currentStory();
     if (!entry || !story) return closeViewer();
 
+    const stories = entry.group.stories || [];
+    const totalStories = stories.length;
+
     author.textContent = entry.group.name || 'Utilisateur';
     if (authorAvatar) {
       if (entry.group.avatar_url) {
@@ -95,16 +104,42 @@
         authorAvatar.textContent = initial;
       }
     }
+    if (authorGroup) {
+      authorGroup.textContent = entry.group.filiere || (entry.group.is_owner ? 'Votre story' : (entry.group.is_friend ? 'Ami' : 'Campus'));
+    }
+    if (authorCounter) {
+      authorCounter.textContent = `Story ${storyIndex + 1}/${totalStories}`;
+    }
     if (authorTime) {
       authorTime.textContent = formatTimeAgo(story.created_at);
     }
+
+    // Barre de progression segmentée (1 barre par story)
+    progress.replaceChildren();
+    currentProgressFill = null;
+    for (let i = 0; i < totalStories; i++) {
+      const seg = document.createElement('div');
+      seg.className = 'story-progress-segment' + (i < storyIndex ? ' is-completed' : '');
+      const fill = document.createElement('div');
+      fill.className = 'story-progress-fill';
+      if (i < storyIndex) {
+        fill.style.width = '100%';
+      } else if (i === storyIndex) {
+        fill.style.width = '0%';
+        currentProgressFill = fill;
+      } else {
+        fill.style.width = '0%';
+      }
+      seg.appendChild(fill);
+      progress.appendChild(seg);
+    }
+
     content.replaceChildren();
     viewersList.hidden = true;
     viewersList.replaceChildren();
     viewButton.hidden = !entry.group.is_owner;
     viewButton.textContent = `${story.views} vue${story.views === 1 ? '' : 's'} · voir les personnes`;
     deleteButton.hidden = !entry.group.is_owner;
-    progress.style.setProperty('--story-progress', '0%');
 
     if (story.image_url) {
       const image = new Image();
@@ -229,29 +264,26 @@
     if (event.key === 'ArrowLeft') previousStory();
     if (event.key === 'Escape') closeViewer();
   });
-  let activeFilter = 'all';
-  function applyStoryFilter(filter) {
-    activeFilter = filter;
-    filterButtons.forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.storyFilter === filter);
+  function filterRail(type) {
+    railFilters.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.railFilter === type);
     });
     groups.forEach(({ button, group }) => {
-      let visible = true;
-      if (filter === 'friends') {
-        const hasAmis = group.is_owner || (group.stories || []).some((s) => s.visibility === 'amis');
-        visible = Boolean(hasAmis);
-      } else if (filter === 'zones') {
-        const hasPublic = (group.stories || []).some((s) => s.visibility === 'public');
-        visible = Boolean(hasPublic);
-      }
-      button.style.display = visible ? '' : 'none';
+      const hasAmis = Boolean(group.is_friend || (group.stories || []).some((s) => s.visibility === 'amis'));
+      const isOwner = Boolean(group.is_owner);
+      const isUnseen = Boolean(group.has_unseen);
+      let match = true;
+      if (type === 'amis') match = isOwner || hasAmis;
+      else if (type === 'zones') match = isOwner || !hasAmis;
+      else if (type === 'unseen') match = isOwner || isUnseen;
+      button.style.display = match ? '' : 'none';
     });
   }
 
-  filterButtons.forEach((btn) => {
+  railFilters.forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      applyStoryFilter(btn.dataset.storyFilter || 'all');
+      filterRail(btn.dataset.railFilter || 'all');
     });
   });
 
