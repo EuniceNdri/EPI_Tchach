@@ -25,6 +25,9 @@ $asset = is_string($assetBase ?? null)
 $targetUser = is_array($targetUser ?? null) ? $targetUser : [];
 $friends = is_array($friends ?? null) ? $friends : [];
 $pendingRequests = is_array($pendingRequests ?? null) ? $pendingRequests : [];
+$outgoingRequests = is_array($outgoingRequests ?? null) ? $outgoingRequests : [];
+$allCampusUsers = is_array($allCampusUsers ?? null) ? $allCampusUsers : [];
+$filieres = is_array($filieres ?? null) ? $filieres : [];
 $suggestions = is_array($suggestions ?? null) ? $suggestions : [];
 $isOwnProfile = (bool)($isOwnProfile ?? false);
 $currentUserId = (int)($_SESSION['user_id'] ?? 0);
@@ -133,11 +136,11 @@ $roleLabels = [
         <div class="campus-hero-content">
           <div class="campus-hero-badge">
             <span class="campus-badge-dot"></span>
-            <span>Réseau d'Entraide EPI</span>
+            <span>Réseau Étudiant EPI</span>
           </div>
-          <h1 class="campus-hero-title"><?= $isOwnProfile ? 'Camarades & Réseau d\'Entraide' : 'Amis de ' . htmlspecialchars($targetName) ?></h1>
+          <h1 class="campus-hero-title"><?= $isOwnProfile ? 'Mes Amis & Contacts Campus' : 'Amis de ' . htmlspecialchars($targetName) ?></h1>
           <p class="campus-hero-subtitle">
-            <?= $isOwnProfile ? 'Gérez vos connexions universitaires, traitez vos demandes de binômes et restez connecté.' : 'Découvrez les contacts et camarades de ce profil.' ?>
+            <?= $isOwnProfile ? 'Gérez vos relations universitaires, répondez à vos demandes d\'amis et explorez l\'annuaire complet du campus.' : 'Découvrez les contacts et camarades de ce profil.' ?>
           </p>
         </div>
         <div class="campus-hero-actions">
@@ -153,38 +156,39 @@ $roleLabels = [
         <div class="campus-tabs-segment" role="tablist">
           <button type="button" class="campus-tab is-active" data-tab-target="tab-friends" role="tab" aria-selected="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span>Mes Camarades</span>
+            <span>Mes Amis</span>
             <span class="campus-tab-badge"><?= count($friends) ?></span>
           </button>
           <?php if ($isOwnProfile): ?>
+            <?php $totalRequests = count($pendingRequests) + count($outgoingRequests); ?>
             <button type="button" class="campus-tab" data-tab-target="tab-requests" role="tab" aria-selected="false">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
-              <span>Demandes</span>
-              <?php if (count($pendingRequests) > 0): ?>
-                <span class="campus-tab-badge is-urgent"><?= count($pendingRequests) ?></span>
+              <span>Demandes d'amis</span>
+              <?php if ($totalRequests > 0): ?>
+                <span class="campus-tab-badge is-urgent"><?= $totalRequests ?></span>
               <?php endif; ?>
             </button>
-            <button type="button" class="campus-tab" data-tab-target="tab-suggestions" role="tab" aria-selected="false">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span>Suggestions Binômes</span>
-              <span class="campus-tab-badge"><?= count($suggestions) ?></span>
+            <button type="button" class="campus-tab" data-tab-target="tab-directory" role="tab" aria-selected="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Annuaire du Campus</span>
+              <span class="campus-tab-badge"><?= count($allCampusUsers) ?></span>
             </button>
           <?php endif; ?>
         </div>
 
         <div class="campus-search-filter">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="search" id="friendsSearchInput" placeholder="Rechercher par nom, filière..." autocomplete="off">
+          <input type="search" id="friendsSearchInput" placeholder="Filtrer mes amis..." autocomplete="off">
         </div>
       </div>
 
-      <!-- TAB 1 : MES CAMARADES -->
+      <!-- TAB 1 : MES AMIS -->
       <section class="campus-tab-pane is-active" id="tab-friends">
         <?php if (!$friends): ?>
           <div class="campus-empty-box">
-            <div class="campus-empty-icon">🤝</div>
-            <h3>Aucun camarade dans cette liste</h3>
-            <p>Découvrez d'autres étudiants de l'École Polytechnique et formez vos premiers binômes de révision.</p>
+            <div class="campus-empty-icon">👥</div>
+            <h3>Aucun ami pour le moment</h3>
+            <p>Utilisez l'annuaire du campus pour rechercher vos camarades de classe et leur envoyer une demande d'amitié.</p>
           </div>
         <?php else: ?>
           <div class="campus-friends-grid" id="friendsGrid">
@@ -197,16 +201,19 @@ $roleLabels = [
               $fRole = $roleLabels[$friend['role']] ?? ucfirst((string)$friend['role']);
               $fInitials = mb_substr((string)$friend['prenom'], 0, 1) . mb_substr((string)$friend['nom'], 0, 1);
             ?>
-              <div class="campus-friend-card" data-search-text="<?= htmlspecialchars(mb_strtolower($fName . ' ' . $fRole)) ?>">
+              <div class="campus-friend-card" data-search-text="<?= htmlspecialchars(mb_strtolower($fName . ' ' . $fRole . ' ' . ($friend['filiere'] ?? ''))) ?>">
                 <div class="campus-friend-card-top">
                   <div class="campus-friend-avatar">
-                    <span><?= htmlspecialchars($fInitials) ?></span>
-                    <?php if ($fAvatar !== ''): ?><img src="<?= htmlspecialchars($fAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy"><?php endif; ?>
+                    <?php if ($fAvatar !== ''): ?>
+                      <img src="<?= htmlspecialchars($fAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy">
+                    <?php else: ?>
+                      <span><?= htmlspecialchars($fInitials) ?></span>
+                    <?php endif; ?>
                     <span class="campus-online-dot" title="Actif"></span>
                   </div>
                   <div class="campus-friend-meta">
                     <a href="<?= htmlspecialchars($base) ?>/profile/<?= $fId ?>" class="campus-friend-name"><?= htmlspecialchars($fName) ?></a>
-                    <?= renderUserBadges(getUserBadges($friend), 1) ?>
+                    <span class="campus-friend-role"><?= htmlspecialchars($fRole) ?><?= !empty($friend['filiere']) ? ' • ' . htmlspecialchars($friend['filiere']) : '' ?></span>
                   </div>
                 </div>
 
@@ -219,7 +226,7 @@ $roleLabels = [
                     <span>Profil</span>
                   </a>
                   <?php if ($isOwnProfile): ?>
-                    <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" onsubmit="return confirm('Retirer ce membre de vos contacts ?')">
+                    <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" onsubmit="return confirm('Retirer ce membre de vos amis ?')">
                       <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                       <input type="hidden" name="target_user_id" value="<?= $fId ?>">
                       <input type="hidden" name="action" value="remove">
@@ -236,101 +243,250 @@ $roleLabels = [
         <?php endif; ?>
       </section>
 
-      <!-- TAB 2 : DEMANDES EN ATTENTE -->
+      <!-- TAB 2 : DEMANDES D'AMIS (REÇUES & ENVOYÉES) -->
       <?php if ($isOwnProfile): ?>
         <section class="campus-tab-pane" id="tab-requests" hidden>
-          <?php if (!$pendingRequests): ?>
-            <div class="campus-empty-box">
-              <div class="campus-empty-icon">📬</div>
-              <h3>Aucune demande d'ami en attente</h3>
-              <p>Vous êtes à jour ! Vos futures invitations reçues s'afficheront ici.</p>
+          
+          <!-- Sous-section A : Demandes reçues -->
+          <div style="margin-bottom:2rem;">
+            <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem;">
+              <span class="material-symbols-outlined" style="color:var(--primary, #00685f);">move_to_inbox</span>
+              <h3 style="margin:0; font-size:1.1rem; font-weight:700;">Demandes reçues (<?= count($pendingRequests) ?>)</h3>
             </div>
-          <?php else: ?>
-            <div class="campus-requests-list">
-              <?php foreach ($pendingRequests as $req):
-                $rId = (int)$req['id'];
-                $rName = trim($req['prenom'] . ' ' . $req['nom']);
-                $rAvatar = !empty($req['avatar_url'])
-                  ? url('public/' . ltrim((string)$req['avatar_url'], '/'))
-                  : '';
-                $rRole = $roleLabels[$req['role']] ?? ucfirst((string)$req['role']);
-                $rInitials = mb_substr((string)$req['prenom'], 0, 1) . mb_substr((string)$req['nom'], 0, 1);
-              ?>
-                <div class="campus-request-card">
-                  <div class="campus-request-user">
-                    <div class="campus-friend-avatar">
-                      <span><?= htmlspecialchars($rInitials) ?></span>
-                      <?php if ($rAvatar !== ''): ?><img src="<?= htmlspecialchars($rAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy"><?php endif; ?>
+
+            <?php if (!$pendingRequests): ?>
+              <div class="campus-empty-box" style="padding:2rem 1.5rem;">
+                <div class="campus-empty-icon">📬</div>
+                <h4>Aucune demande reçue en attente</h4>
+                <p>Vos futures invitations reçues s'afficheront ici.</p>
+              </div>
+            <?php else: ?>
+              <div class="campus-requests-list">
+                <?php foreach ($pendingRequests as $req):
+                  $rId = (int)$req['id'];
+                  $rName = trim($req['prenom'] . ' ' . $req['nom']);
+                  $rAvatar = !empty($req['avatar_url'])
+                    ? url('public/' . ltrim((string)$req['avatar_url'], '/'))
+                    : '';
+                  $rRole = $roleLabels[$req['role']] ?? ucfirst((string)$req['role']);
+                  $rInitials = mb_substr((string)$req['prenom'], 0, 1) . mb_substr((string)$req['nom'], 0, 1);
+                ?>
+                  <div class="campus-request-card">
+                    <div class="campus-request-user">
+                      <div class="campus-friend-avatar">
+                        <?php if ($rAvatar !== ''): ?>
+                          <img src="<?= htmlspecialchars($rAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy">
+                        <?php else: ?>
+                          <span><?= htmlspecialchars($rInitials) ?></span>
+                        <?php endif; ?>
+                      </div>
+                      <div class="campus-request-info">
+                        <strong><?= htmlspecialchars($rName) ?></strong>
+                        <span><?= htmlspecialchars($rRole) ?><?= !empty($req['filiere']) ? ' • ' . htmlspecialchars($req['filiere']) : '' ?></span>
+                        <small>Souhaite vous ajouter à ses amis</small>
+                      </div>
                     </div>
-                    <div class="campus-request-info">
-                      <strong><?= htmlspecialchars($rName) ?></strong>
-                      <span><?= htmlspecialchars($rRole) ?></span>
-                      <small>Souhaite vous ajouter à ses camarades de révision</small>
+                    <div class="campus-request-buttons">
+                      <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="target_user_id" value="<?= $rId ?>">
+                        <input type="hidden" name="action" value="accept">
+                        <input type="hidden" name="return_url" value="friends">
+                        <button type="submit" class="campus-btn-accept">Accepter</button>
+                      </form>
+                      <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="target_user_id" value="<?= $rId ?>">
+                        <input type="hidden" name="action" value="decline">
+                        <input type="hidden" name="return_url" value="friends">
+                        <button type="submit" class="campus-btn-decline">Refuser</button>
+                      </form>
                     </div>
                   </div>
-                  <div class="campus-request-buttons">
-                    <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                      <input type="hidden" name="target_user_id" value="<?= $rId ?>">
-                      <input type="hidden" name="action" value="accept">
-                      <input type="hidden" name="return_url" value="friends">
-                      <button type="submit" class="campus-btn-accept">Accepter</button>
-                    </form>
-                    <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                      <input type="hidden" name="target_user_id" value="<?= $rId ?>">
-                      <input type="hidden" name="action" value="decline">
-                      <input type="hidden" name="return_url" value="friends">
-                      <button type="submit" class="campus-btn-decline">Refuser</button>
-                    </form>
-                  </div>
-                </div>
-              <?php endforeach; ?>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+
+          <!-- Sous-section B : Demandes envoyées -->
+          <div>
+            <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem;">
+              <span class="material-symbols-outlined" style="color:var(--primary, #00685f);">outbox</span>
+              <h3 style="margin:0; font-size:1.1rem; font-weight:700;">Demandes envoyées en attente (<?= count($outgoingRequests) ?>)</h3>
             </div>
-          <?php endif; ?>
+
+            <?php if (!$outgoingRequests): ?>
+              <div class="campus-empty-box" style="padding:2rem 1.5rem;">
+                <div class="campus-empty-icon">📤</div>
+                <h4>Aucune demande envoyée en attente</h4>
+                <p>Vos demandes en attente de réponse apparaîtront ici.</p>
+              </div>
+            <?php else: ?>
+              <div class="campus-requests-list">
+                <?php foreach ($outgoingRequests as $outReq):
+                  $outId = (int)$outReq['id'];
+                  $outName = trim($outReq['prenom'] . ' ' . $outReq['nom']);
+                  $outAvatar = !empty($outReq['avatar_url'])
+                    ? url('public/' . ltrim((string)$outReq['avatar_url'], '/'))
+                    : '';
+                  $outRole = $roleLabels[$outReq['role']] ?? ucfirst((string)$outReq['role']);
+                  $outInitials = mb_substr((string)$outReq['prenom'], 0, 1) . mb_substr((string)$outReq['nom'], 0, 1);
+                ?>
+                  <div class="campus-request-card">
+                    <div class="campus-request-user">
+                      <div class="campus-friend-avatar">
+                        <?php if ($outAvatar !== ''): ?>
+                          <img src="<?= htmlspecialchars($outAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy">
+                        <?php else: ?>
+                          <span><?= htmlspecialchars($outInitials) ?></span>
+                        <?php endif; ?>
+                      </div>
+                      <div class="campus-request-info">
+                        <strong><?= htmlspecialchars($outName) ?></strong>
+                        <span><?= htmlspecialchars($outRole) ?><?= !empty($outReq['filiere']) ? ' • ' . htmlspecialchars($outReq['filiere']) : '' ?></span>
+                        <small style="color:#d97706;">⏳ Demande envoyée — En attente de validation</small>
+                      </div>
+                    </div>
+                    <div class="campus-request-buttons">
+                      <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="target_user_id" value="<?= $outId ?>">
+                        <input type="hidden" name="action" value="cancel">
+                        <input type="hidden" name="return_url" value="friends">
+                        <button type="submit" class="campus-action-btn secondary" style="font-size:0.8rem; padding:0.4rem 0.8rem;">Annuler l'invitation</button>
+                      </form>
+                    </div>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+
         </section>
 
-        <!-- TAB 3 : SUGGESTIONS BINÔMES -->
-        <section class="campus-tab-pane" id="tab-suggestions" hidden>
-          <?php if (!$suggestions): ?>
+        <!-- TAB 3 : ANNUAIRE DU CAMPUS (TOUS LES UTILISATEURS AVEC FILTRES) -->
+        <section class="campus-tab-pane" id="tab-directory" hidden>
+          <div style="background:var(--profile-card-bg, #fff); border:1px solid var(--profile-border, #e2e8f0); border-radius:16px; padding:1.25rem; margin-bottom:1.5rem;">
+            <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+              <div style="flex:2; min-width:220px; position:relative;">
+                <input type="search" id="dirSearchInput" placeholder="Rechercher par nom, prénom..." class="form-control" style="width:100%; padding:0.6rem 0.85rem; border-radius:10px; border:1px solid var(--profile-border, #cbd5e1); font-size:0.9rem;" autocomplete="off">
+              </div>
+              <div style="flex:1; min-width:180px;">
+                <select id="dirFiliereFilter" class="form-control" style="width:100%; padding:0.6rem 0.85rem; border-radius:10px; border:1px solid var(--profile-border, #cbd5e1); font-size:0.9rem;">
+                  <option value="">Toutes les filières</option>
+                  <?php foreach ($filieres as $fItem): ?>
+                    <option value="<?= htmlspecialchars(mb_strtolower($fItem['nom'])) ?>"><?= htmlspecialchars($fItem['nom']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+              <div style="flex:1; min-width:150px;">
+                <select id="dirRoleFilter" class="form-control" style="width:100%; padding:0.6rem 0.85rem; border-radius:10px; border:1px solid var(--profile-border, #cbd5e1); font-size:0.9rem;">
+                  <option value="">Tous les rôles</option>
+                  <option value="etudiant">Étudiants</option>
+                  <option value="professeur">Professeurs</option>
+                  <option value="delegue">Délégués</option>
+                  <option value="administrateur">Administration</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <?php if (empty($allCampusUsers)): ?>
             <div class="campus-empty-box">
-              <div class="campus-empty-icon">⚡</div>
-              <h3>Aucune suggestion disponible</h3>
-              <p>Rejoignez des salons de filières pour recevoir des recommandations personnalisées.</p>
+              <div class="campus-empty-icon">🎓</div>
+              <h3>Aucun utilisateur trouvé</h3>
+              <p>L'annuaire universitaire n'a retourné aucun membre actif.</p>
             </div>
           <?php else: ?>
-            <div class="campus-friends-grid">
-              <?php foreach ($suggestions as $sug):
-                $sId = (int)$sug['id'];
-                $sName = trim($sug['prenom'] . ' ' . $sug['nom']);
-                $sAvatar = !empty($sug['avatar_url'])
-                  ? url('public/' . ltrim((string)$sug['avatar_url'], '/'))
+            <div class="campus-friends-grid" id="directoryGrid">
+              <?php foreach ($allCampusUsers as $u):
+                $uId = (int)$u['id'];
+                $uName = trim($u['prenom'] . ' ' . $u['nom']);
+                $uAvatar = !empty($u['avatar_url'])
+                  ? url('public/' . ltrim((string)$u['avatar_url'], '/'))
                   : '';
-                $sRole = $roleLabels[$sug['role']] ?? ucfirst((string)$sug['role']);
-                $sInitials = mb_substr((string)$sug['prenom'], 0, 1) . mb_substr((string)$sug['nom'], 0, 1);
+                $uRole = $roleLabels[$u['role']] ?? ucfirst((string)$u['role']);
+                $uFiliere = (string)($u['filiere'] ?? '');
+                $uInitials = mb_substr((string)$u['prenom'], 0, 1) . mb_substr((string)$u['nom'], 0, 1);
+                $isFriend = ($u['friend_status'] === 'accepte');
+                $isPendingSent = ($u['friend_status'] === 'en_attente' && (int)$u['requested_by'] === $currentUserId);
+                $isPendingReceived = ($u['friend_status'] === 'en_attente' && (int)$u['requested_by'] !== $currentUserId);
               ?>
-                <div class="campus-friend-card">
+                <div class="campus-friend-card dir-user-card" 
+                     data-name="<?= htmlspecialchars(mb_strtolower($uName)) ?>"
+                     data-filiere="<?= htmlspecialchars(mb_strtolower($uFiliere)) ?>"
+                     data-role="<?= htmlspecialchars(mb_strtolower((string)$u['role'])) ?>">
+                  
                   <div class="campus-friend-card-top">
                     <div class="campus-friend-avatar">
-                      <span><?= htmlspecialchars($sInitials) ?></span>
-                      <?php if ($sAvatar !== ''): ?><img src="<?= htmlspecialchars($sAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy"><?php endif; ?>
+                      <?php if ($uAvatar !== ''): ?>
+                        <img src="<?= htmlspecialchars($uAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy">
+                      <?php else: ?>
+                        <span><?= htmlspecialchars($uInitials) ?></span>
+                      <?php endif; ?>
                     </div>
                     <div class="campus-friend-meta">
-                      <a href="<?= htmlspecialchars($base) ?>/profile/<?= $sId ?>" class="campus-friend-name"><?= htmlspecialchars($sName) ?></a>
-                      <span class="campus-friend-role"><?= htmlspecialchars($sRole) ?></span>
-                      <small class="campus-compatibility">⚡ 95% compatible promo</small>
+                      <a href="<?= htmlspecialchars($base) ?>/profile/<?= $uId ?>" class="campus-friend-name"><?= htmlspecialchars($uName) ?></a>
+                      <span class="campus-friend-role"><?= htmlspecialchars($uRole) ?><?= $uFiliere !== '' ? ' • ' . htmlspecialchars($uFiliere) : '' ?></span>
+                      <?php if (!empty($u['annee'])): ?>
+                        <small style="color:var(--profile-text-muted, #64748b);"><?= (int)$u['annee'] ?>ème année</small>
+                      <?php endif; ?>
                     </div>
                   </div>
-                  <div class="campus-friend-actions">
-                    <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" style="width:100%;">
-                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                      <input type="hidden" name="target_user_id" value="<?= $sId ?>">
-                      <input type="hidden" name="action" value="request">
-                      <input type="hidden" name="return_url" value="friends">
-                      <button type="submit" class="campus-action-btn primary w-full">
-                        + Inviter en binôme
-                      </button>
-                    </form>
+
+                  <div class="campus-friend-actions" style="margin-top:0.75rem;">
+                    <?php if ($isFriend): ?>
+                      <span style="font-size:0.75rem; font-weight:700; color:#059669; background:rgba(5,150,105,0.1); padding:0.3rem 0.6rem; border-radius:8px; display:inline-flex; align-items:center; gap:3px;">
+                        ✓ Ami
+                      </span>
+                      <a href="<?= htmlspecialchars($base) ?>/messages?user=<?= $uId ?>" class="campus-action-btn primary" title="Message">
+                        <span>Discuter</span>
+                      </a>
+                      <a href="<?= htmlspecialchars($base) ?>/profile/<?= $uId ?>" class="campus-action-btn secondary">
+                        <span>Profil</span>
+                      </a>
+                    <?php elseif ($isPendingSent): ?>
+                      <span style="font-size:0.75rem; font-weight:700; color:#d97706; background:rgba(217,119,6,0.1); padding:0.3rem 0.6rem; border-radius:8px;">
+                        ⏳ Demande envoyée
+                      </span>
+                      <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="target_user_id" value="<?= $uId ?>">
+                        <input type="hidden" name="action" value="cancel">
+                        <input type="hidden" name="return_url" value="friends">
+                        <button type="submit" class="campus-action-btn secondary" style="font-size:0.75rem;">Annuler</button>
+                      </form>
+                      <a href="<?= htmlspecialchars($base) ?>/profile/<?= $uId ?>" class="campus-action-btn secondary">
+                        <span>Profil</span>
+                      </a>
+                    <?php elseif ($isPendingReceived): ?>
+                      <span style="font-size:0.75rem; font-weight:700; color:#0284c7; background:rgba(2,132,199,0.1); padding:0.3rem 0.6rem; border-radius:8px;">
+                        📬 Vous a invité
+                      </span>
+                      <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="target_user_id" value="<?= $uId ?>">
+                        <input type="hidden" name="action" value="accept">
+                        <input type="hidden" name="return_url" value="friends">
+                        <button type="submit" class="campus-btn-accept" style="padding:0.3rem 0.6rem; font-size:0.75rem;">Accepter</button>
+                      </form>
+                      <a href="<?= htmlspecialchars($base) ?>/profile/<?= $uId ?>" class="campus-action-btn secondary">
+                        <span>Profil</span>
+                      </a>
+                    <?php else: ?>
+                      <form method="post" action="<?= htmlspecialchars($base) ?>/friends/action" style="flex:1;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="target_user_id" value="<?= $uId ?>">
+                        <input type="hidden" name="action" value="request">
+                        <input type="hidden" name="return_url" value="friends">
+                        <button type="submit" class="campus-action-btn primary w-full" style="justify-content:center;">
+                          + Ajouter en ami
+                        </button>
+                      </form>
+                      <a href="<?= htmlspecialchars($base) ?>/profile/<?= $uId ?>" class="campus-action-btn secondary">
+                        <span>Profil</span>
+                      </a>
+                    <?php endif; ?>
                   </div>
                 </div>
               <?php endforeach; ?>
@@ -344,23 +500,23 @@ $roleLabels = [
     <aside class="epi-sidebar-right">
       <div class="campus-sidebar-card">
         <div class="campus-card-header">
-          <span class="campus-card-icon">⚡</span>
-          <h4>Algorithme Binômes EPI</h4>
+          <span class="campus-card-icon">🏛️</span>
+          <h4>Communauté Campus EPI</h4>
         </div>
         <p class="campus-card-body">
-          Le matching universitaire analyse vos filières et vos participations aux salons pour vous proposer des binômes de révision performants.
+          Échangez avec l'ensemble des étudiants et enseignants de toutes les filières, créez des liens d'amitié solides et enrichissez votre réseau universitaire.
         </p>
       </div>
 
       <div class="campus-sidebar-card">
         <div class="campus-card-header">
           <span class="campus-card-icon">📜</span>
-          <h4>Charte d'Entraide</h4>
+          <h4>Charte de la Communauté</h4>
         </div>
         <ul class="campus-card-list">
-          <li>Partage solidaire des fiches de TD et cours.</li>
-          <li>Respect mutuel et bienveillance sur le campus.</li>
-          <li>Confidentialité des échanges directs.</li>
+          <li>Bienveillance et respect mutuel dans tous les échanges.</li>
+          <li>Partage solidaire d'expériences académiques.</li>
+          <li>Confidentialité des conversations privées.</li>
         </ul>
       </div>
     </aside>
@@ -390,16 +546,48 @@ $roleLabels = [
 
     // Real-time search filter in friends list
     const searchInput = document.getElementById('friendsSearchInput');
-    const cards = document.querySelectorAll('.campus-friend-card[data-search-text]');
+    const friendCards = document.querySelectorAll('#friendsGrid .campus-friend-card[data-search-text]');
     if (searchInput) {
       searchInput.addEventListener('input', () => {
         const query = searchInput.value.trim().toLowerCase();
-        cards.forEach(card => {
+        friendCards.forEach(card => {
           const text = card.dataset.searchText || '';
           card.style.display = text.includes(query) ? '' : 'none';
         });
       });
     }
+
+    // Filtres combinés Annuaire Campus (Recherche nom, Filtre filière, Filtre rôle)
+    const dirSearchInput = document.getElementById('dirSearchInput');
+    const dirFiliereFilter = document.getElementById('dirFiliereFilter');
+    const dirRoleFilter = document.getElementById('dirRoleFilter');
+    const dirCards = document.querySelectorAll('#directoryGrid .dir-user-card');
+
+    function filterDirectory() {
+      const q = dirSearchInput ? dirSearchInput.value.trim().toLowerCase() : '';
+      const fil = dirFiliereFilter ? dirFiliereFilter.value.trim().toLowerCase() : '';
+      const rol = dirRoleFilter ? dirRoleFilter.value.trim().toLowerCase() : '';
+
+      dirCards.forEach(card => {
+        const cName = card.dataset.name || '';
+        const cFil = card.dataset.filiere || '';
+        const cRol = card.dataset.role || '';
+
+        const matchesName = !q || cName.includes(q);
+        const matchesFil = !fil || cFil.includes(fil);
+        const matchesRol = !rol || (rol === 'delegue' ? (cRol.includes('delegue')) : cRol === rol);
+
+        if (matchesName && matchesFil && matchesRol) {
+          card.style.display = '';
+        } else {
+          card.style.display = 'none';
+        }
+      });
+    }
+
+    if (dirSearchInput) dirSearchInput.addEventListener('input', filterDirectory);
+    if (dirFiliereFilter) dirFiliereFilter.addEventListener('change', filterDirectory);
+    if (dirRoleFilter) dirRoleFilter.addEventListener('change', filterDirectory);
   </script>
 </body>
 </html>

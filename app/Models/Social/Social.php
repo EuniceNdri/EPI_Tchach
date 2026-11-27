@@ -249,6 +249,58 @@ class Social
     }
 
     /**
+     * Récupère les demandes d'amis envoyées par l'utilisateur en attente.
+     */
+    public function getOutgoingRequests(int $userId): array
+    {
+        try {
+            $statement = $this->pdo->prepare(
+                "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url, f.nom AS filiere, a.date_demande AS updated_at
+                 FROM amis a
+                 JOIN utilisateurs u ON u.id = a.ami_id
+                 LEFT JOIN filieres f ON f.id = u.filiere_id
+                 WHERE a.utilisateur_id = :user_id
+                   AND a.statut = 'en_attente'
+                   AND u.est_actif = 1
+                 ORDER BY a.date_demande DESC"
+            );
+            $statement->execute(['user_id' => $userId]);
+            return $statement->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Récupère l'ensemble des membres du campus pour l'annuaire général avec état d'amitié
+     */
+    public function getAllCampusUsers(int $currentUserId): array
+    {
+        try {
+            $statement = $this->pdo->prepare(
+                "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url, u.biographie, u.annee, u.filiere_id, f.nom AS filiere,
+                        (SELECT a.statut FROM amis a
+                         WHERE (a.utilisateur_id = :uid AND a.ami_id = u.id)
+                            OR (a.ami_id = :uid AND a.utilisateur_id = u.id)
+                         LIMIT 1) AS friend_status,
+                        (SELECT a.utilisateur_id FROM amis a
+                         WHERE (a.utilisateur_id = :uid AND a.ami_id = u.id)
+                            OR (a.ami_id = :uid AND a.utilisateur_id = u.id)
+                         LIMIT 1) AS requested_by
+                 FROM utilisateurs u
+                 LEFT JOIN filieres f ON f.id = u.filiere_id
+                 WHERE u.est_actif = 1
+                   AND u.id <> :uid
+                 ORDER BY u.prenom ASC, u.nom ASC"
+            );
+            $statement->execute(['uid' => $currentUserId]);
+            return $statement->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
      * Suggestions de membres à ajouter.
      */
     public function getSuggestedMembers(int $userId, int $limit = 8): array

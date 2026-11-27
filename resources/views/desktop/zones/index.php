@@ -343,7 +343,14 @@ foreach ($zonesList as $z) {
                 $memCount = (int)($zone['membres_count'] ?? 1);
                 $categories = $zone['categories'] ?? [];
               ?>
-                <article class="zone-card bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm border border-surface-container/60 hover:shadow-md transition-all relative overflow-hidden group"
+                <?php 
+                  $cardBorderClass = $isOfficial 
+                    ? 'border-2 border-primary/40 bg-gradient-to-br from-primary/[0.03] to-transparent' 
+                    : ($zVis === 'prive' 
+                      ? 'border-2 border-amber-500/35 bg-gradient-to-br from-amber-500/[0.04] to-transparent' 
+                      : 'border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-500/[0.03] to-transparent');
+                ?>
+                <article class="zone-card bg-surface-container-lowest rounded-2xl p-space-lg shadow-sm <?= $cardBorderClass ?> hover:shadow-lg transition-all relative overflow-hidden group"
                          data-type="<?= $isOfficial ? 'official' : ($zVis === 'prive' ? 'private' : 'public') ?>"
                          data-is-member="<?= $isMember ? '1' : '0' ?>"
                          data-is-creator="<?= $isCreator ? '1' : '0' ?>"
@@ -351,24 +358,25 @@ foreach ($zonesList as $z) {
                   
                   <div class="flex items-start justify-between gap-space-md mb-space-sm">
                     <div class="flex items-start gap-space-md">
-                      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-primary-container text-on-primary flex items-center justify-center font-headline-md text-headline-md shadow-sm shrink-0">
-                        <span class="material-symbols-outlined text-2xl"><?= $isOfficial ? 'terminal' : ($zVis === 'prive' ? 'lock' : 'hub') ?></span>
+                      <div class="w-14 h-14 rounded-2xl <?= $isOfficial ? 'bg-gradient-to-br from-primary to-primary-container' : ($zVis === 'prive' ? 'bg-gradient-to-br from-amber-500 to-amber-600' : 'bg-gradient-to-br from-emerald-500 to-teal-600') ?> text-white flex items-center justify-center font-headline-md text-headline-md shadow-sm shrink-0">
+                        <span class="material-symbols-outlined text-2xl"><?= $isOfficial ? 'terminal' : ($zVis === 'prive' ? 'lock' : 'public') ?></span>
                       </div>
                       <div class="flex flex-col">
                         <div class="flex items-center gap-2 flex-wrap mb-1">
                           <?php if ($isOfficial): ?>
-                            <span class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-semibold flex items-center gap-1">
+                            <span class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-semibold flex items-center gap-1 border border-primary/20">
                               <span class="material-symbols-outlined text-xs">verified</span>
-                              Officielle • <?= ucfirst($zVis) ?>
+                              Zone Officielle 🎓 • <?= ucfirst($zVis) ?>
                             </span>
                           <?php elseif ($zVis === 'prive'): ?>
-                            <span class="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-[11px] font-semibold flex items-center gap-1">
+                            <span class="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 font-label-sm text-[11px] font-semibold flex items-center gap-1 border border-amber-500/30">
                               <span class="material-symbols-outlined text-xs">lock</span>
-                              Privé • Sur invitation
+                              Zone Privée 🔒 • Sur invitation
                             </span>
                           <?php else: ?>
-                            <span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-[11px]">
-                              Publique • Accès libre
+                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-label-sm text-[11px] font-semibold flex items-center gap-1 border border-emerald-500/30">
+                              <span class="material-symbols-outlined text-xs">public</span>
+                              Zone Publique 🌍 • Accès libre
                             </span>
                           <?php endif; ?>
 
@@ -395,7 +403,7 @@ foreach ($zonesList as $z) {
                       <span class="font-label-sm text-label-sm text-outline font-semibold">Salons actifs :</span>
                       <?php if (!empty($categories)): ?>
                         <?php foreach (array_slice($categories, 0, 4) as $cat): ?>
-                          <span class="px-2.5 py-1 rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-xs">
+                          <span class="px-2.5 py-1 rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-xs border border-outline-variant/10">
                             #<?= htmlspecialchars($cat['nom']) ?>
                           </span>
                         <?php endforeach; ?>
@@ -405,7 +413,7 @@ foreach ($zonesList as $z) {
                           </span>
                         <?php endif; ?>
                       <?php else: ?>
-                        <span class="px-2.5 py-1 rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-xs">
+                        <span class="px-2.5 py-1 rounded-lg bg-surface-container-lowest text-on-surface font-label-sm text-label-sm shadow-xs border border-outline-variant/10">
                           #général
                         </span>
                       <?php endif; ?>
@@ -425,14 +433,33 @@ foreach ($zonesList as $z) {
                       </div>
                     </div>
 
-                    <div class="flex items-center gap-space-md self-end sm:self-center">
+                    <div class="flex items-center gap-2 self-end sm:self-center flex-wrap">
+                      <!-- Bouton Détails -->
+                      <button type="button" class="btn-zone-details px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-xs font-semibold transition-all flex items-center gap-1.5 border border-outline-variant/30 shadow-xs"
+                              data-zone-id="<?= $zId ?>"
+                              data-zone-name="<?= htmlspecialchars($zNom, ENT_QUOTES, 'UTF-8') ?>"
+                              data-zone-desc="<?= htmlspecialchars($zDesc, ENT_QUOTES, 'UTF-8') ?>"
+                              data-zone-type="<?= htmlspecialchars($zType, ENT_QUOTES, 'UTF-8') ?>"
+                              data-zone-vis="<?= htmlspecialchars($zVis, ENT_QUOTES, 'UTF-8') ?>"
+                              data-zone-official="<?= $isOfficial ? '1' : '0' ?>"
+                              data-zone-members="<?= $memCount ?>"
+                              data-zone-posts="<?= (int)($zone['publications_count'] ?? 0) ?>"
+                              data-zone-created="<?= !empty($zone['date_creation']) ? date('d/m/Y à H:i', strtotime($zone['date_creation'])) : 'Inconnue' ?>"
+                              data-zone-creator="<?= htmlspecialchars(trim(($zone['createur_prenom'] ?? '') . ' ' . ($zone['createur_nom'] ?? ''))) ?: 'Administration' ?>"
+                              data-zone-categories='<?= htmlspecialchars(json_encode($categories), ENT_QUOTES, 'UTF-8') ?>'
+                              data-zone-url="<?= url('salon?zone=' . $zId) ?>"
+                              data-zone-is-member="<?= $isMember ? '1' : '0' ?>">
+                        <span class="material-symbols-outlined text-base text-primary">info</span>
+                        <span>Détails</span>
+                      </button>
+
                       <?php if ($isMember): ?>
                         <a href="<?= url('salon?zone=' . $zId) ?>" class="px-space-md py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm font-semibold">
                           <span>Accéder à la zone</span>
                           <span class="material-symbols-outlined text-base">arrow_forward</span>
                         </a>
                       <?php elseif ($zVis === 'public'): ?>
-                        <form method="post" action="<?= url('zone/join') ?>">
+                        <form method="post" action="<?= url('zone/join') ?>" style="display:inline;">
                           <input type="hidden" name="zone_id" value="<?= $zId ?>"/>
                           <button type="submit" class="px-space-md py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm font-semibold">
                             <span>Rejoindre la zone</span>
@@ -534,6 +561,82 @@ foreach ($zonesList as $z) {
   <!-- Modal Création de Zone -->
   <?php include ROOT_PATH . '/resources/views/desktop/partials/create-zone-modal.php'; ?>
 
+  <!-- Modal Détails d'une Zone -->
+  <dialog id="zoneDetailsModal" class="p-0 rounded-2xl backdrop:bg-slate-900/60 bg-surface-container-lowest border border-outline-variant/20 shadow-2xl max-w-lg w-full m-auto overflow-hidden">
+    <div class="p-space-lg flex items-start justify-between border-b border-surface-container">
+      <div class="flex items-center gap-3">
+        <div id="modalZoneIconBox" class="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
+          <span class="material-symbols-outlined text-2xl" id="modalZoneIcon">hub</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 mb-0.5">
+            <span id="modalZoneBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1 bg-surface-container text-on-surface-variant">Publique</span>
+            <span id="modalZoneOfficialBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary hidden">Zone Officielle</span>
+          </div>
+          <h3 id="modalZoneTitle" class="font-headline-sm font-bold text-lg text-on-surface">Nom de la Zone</h3>
+        </div>
+      </div>
+      <button type="button" class="p-1.5 rounded-xl hover:bg-surface-container text-outline hover:text-on-surface transition-all" onclick="document.getElementById('zoneDetailsModal').close()">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <div class="p-space-lg flex flex-col gap-space-md max-h-[70vh] overflow-y-auto">
+      <div>
+        <h4 class="text-xs font-bold text-outline uppercase tracking-wider mb-1">Description</h4>
+        <p id="modalZoneDesc" class="text-sm text-on-surface leading-relaxed bg-surface-container-low p-3 rounded-xl border border-outline-variant/15">
+          Description de la zone...
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-surface-container-low p-3 rounded-xl border border-outline-variant/15 flex flex-col">
+          <span class="text-[11px] text-outline font-medium flex items-center gap-1">
+            <span class="material-symbols-outlined text-sm text-primary">person</span> Créateur
+          </span>
+          <strong id="modalZoneCreator" class="text-xs text-on-surface font-semibold mt-1">Administration</strong>
+        </div>
+        <div class="bg-surface-container-low p-3 rounded-xl border border-outline-variant/15 flex flex-col">
+          <span class="text-[11px] text-outline font-medium flex items-center gap-1">
+            <span class="material-symbols-outlined text-sm text-primary">calendar_month</span> Date de création
+          </span>
+          <strong id="modalZoneCreated" class="text-xs text-on-surface font-semibold mt-1">01/01/2026</strong>
+        </div>
+        <div class="bg-surface-container-low p-3 rounded-xl border border-outline-variant/15 flex flex-col">
+          <span class="text-[11px] text-outline font-medium flex items-center gap-1">
+            <span class="material-symbols-outlined text-sm text-primary">group</span> Membres actifs
+          </span>
+          <strong id="modalZoneMembers" class="text-xs text-on-surface font-semibold mt-1">1 membre</strong>
+        </div>
+        <div class="bg-surface-container-low p-3 rounded-xl border border-outline-variant/15 flex flex-col">
+          <span class="text-[11px] text-outline font-medium flex items-center gap-1">
+            <span class="material-symbols-outlined text-sm text-secondary">forum</span> Publications
+          </span>
+          <strong id="modalZonePosts" class="text-xs text-on-surface font-semibold mt-1">0 publication</strong>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-bold text-outline uppercase tracking-wider mb-2 flex items-center justify-between">
+          <span>Salons & Espaces de discussion</span>
+          <span id="modalZoneSalonsCount" class="text-[10px] text-primary font-bold">1 salon</span>
+        </h4>
+        <div id="modalZoneCategoriesList" class="flex flex-col gap-2">
+          <!-- Salons injectés dynamiquement -->
+        </div>
+      </div>
+    </div>
+
+    <div class="p-space-md bg-surface-container-low border-t border-surface-container flex items-center justify-between gap-3">
+      <button type="button" class="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-all" onclick="document.getElementById('zoneDetailsModal').close()">
+        Fermer
+      </button>
+      <div id="modalZoneActionContainer">
+        <!-- Bouton Accéder / Rejoindre -->
+      </div>
+    </div>
+  </dialog>
+
   <!-- Scripts Filtres & Recherche -->
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -580,6 +683,134 @@ foreach ($zonesList as $z) {
 
       if (searchInput) {
         searchInput.addEventListener('input', filterCards);
+      }
+
+      // Gestion de la modale Détails Zone
+      const detailsModal = document.getElementById('zoneDetailsModal');
+      document.querySelectorAll('.btn-zone-details').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const d = btn.dataset;
+          const zoneId = d.zoneId;
+          const zoneName = d.zoneName || 'Zone';
+          const zoneDesc = d.zoneDesc || 'Aucune description fournie.';
+          const zoneVis = d.zoneVis || 'public';
+          const isOfficial = d.zoneOfficial === '1';
+          const members = d.zoneMembers || '1';
+          const posts = d.zonePosts || '0';
+          const created = d.zoneCreated || 'Inconnue';
+          const creator = d.zoneCreator || 'Administration';
+          const isMember = d.zoneIsMember === '1';
+          const zoneUrl = d.zoneUrl || '#';
+
+          let categories = [];
+          try {
+            categories = JSON.parse(d.zoneCategories || '[]');
+          } catch(err) {
+            categories = [];
+          }
+
+          // Populate modal elements
+          document.getElementById('modalZoneTitle').textContent = zoneName;
+          document.getElementById('modalZoneDesc').textContent = zoneDesc;
+          document.getElementById('modalZoneCreator').textContent = creator;
+          document.getElementById('modalZoneCreated').textContent = created;
+          document.getElementById('modalZoneMembers').textContent = `${members} membre${parseInt(members, 10) > 1 ? 's' : ''}`;
+          document.getElementById('modalZonePosts').textContent = `${posts} publication${parseInt(posts, 10) > 1 ? 's' : ''}`;
+
+          const iconEl = document.getElementById('modalZoneIcon');
+          const badgeEl = document.getElementById('modalZoneBadge');
+          const officialBadge = document.getElementById('modalZoneOfficialBadge');
+
+          if (isOfficial) {
+            iconEl.textContent = 'terminal';
+            badgeEl.textContent = `Officielle • ${zoneVis === 'prive' ? 'Privée' : 'Publique'}`;
+            badgeEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1 bg-primary/10 text-primary border border-primary/20';
+            officialBadge.classList.remove('hidden');
+          } else if (zoneVis === 'prive') {
+            iconEl.textContent = 'lock';
+            badgeEl.textContent = 'Zone Privée 🔒 • Sur invitation';
+            badgeEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30';
+            officialBadge.classList.add('hidden');
+          } else {
+            iconEl.textContent = 'public';
+            badgeEl.textContent = 'Zone Publique 🌍 • Accès libre';
+            badgeEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30';
+            officialBadge.classList.add('hidden');
+          }
+
+          // Salons
+          const salonsList = document.getElementById('modalZoneCategoriesList');
+          const salonsCount = document.getElementById('modalZoneSalonsCount');
+          salonsCount.textContent = `${categories.length} salon${categories.length > 1 ? 's' : ''}`;
+          salonsList.innerHTML = '';
+          if (categories.length === 0) {
+            salonsList.innerHTML = `
+              <div class="p-2.5 rounded-xl bg-surface-container text-xs text-on-surface-variant flex items-center gap-2">
+                <span class="material-symbols-outlined text-base">tag</span>
+                <span>#général (Salon par défaut)</span>
+              </div>
+            `;
+          } else {
+            categories.forEach(cat => {
+              const catDiv = document.createElement('div');
+              catDiv.className = 'p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs text-on-surface flex items-center justify-between border border-outline-variant/15';
+              catDiv.innerHTML = `
+                <div class="flex items-center gap-2">
+                  <span class="text-primary font-bold">#${cat.nom || 'salon'}</span>
+                  ${cat.description ? `<span class="text-outline text-[11px] truncate max-w-xs">${cat.description}</span>` : ''}
+                </div>
+                <span class="text-[10px] bg-surface-container px-2 py-0.5 rounded-full text-outline font-semibold">
+                  ${cat.publications_count || 0} post${(cat.publications_count || 0) > 1 ? 's' : ''}
+                </span>
+              `;
+              salonsList.appendChild(catDiv);
+            });
+          }
+
+          // Action button
+          const actionContainer = document.getElementById('modalZoneActionContainer');
+          actionContainer.innerHTML = '';
+          if (isMember) {
+            actionContainer.innerHTML = `
+              <a href="${zoneUrl}" class="px-space-md py-2 rounded-xl bg-primary text-on-primary font-label-md text-xs hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm font-semibold">
+                <span>Accéder au salon</span>
+                <span class="material-symbols-outlined text-base">arrow_forward</span>
+              </a>
+            `;
+          } else if (zoneVis === 'public') {
+            actionContainer.innerHTML = `
+              <form method="post" action="${<?= json_encode(url('zone/join')) ?>}" style="display:inline;">
+                <input type="hidden" name="zone_id" value="${zoneId}"/>
+                <button type="submit" class="px-space-md py-2 rounded-xl bg-primary text-on-primary font-label-md text-xs hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm font-semibold">
+                  <span>Rejoindre la zone</span>
+                  <span class="material-symbols-outlined text-base">login</span>
+                </button>
+              </form>
+            `;
+          } else {
+            actionContainer.innerHTML = `
+              <button type="button" class="px-space-md py-2 rounded-xl bg-surface-container-high text-on-surface font-label-md text-xs transition-all flex items-center gap-1.5 font-semibold" onclick="alert('Cette zone est privée. Demandez une invitation à un membre ou administrateur de la zone.');">
+                <span class="material-symbols-outlined text-base">lock</span>
+                <span>Privé • Sur invitation</span>
+              </button>
+            `;
+          }
+
+          detailsModal.showModal();
+        });
+      });
+
+      // Fermer modal en cliquant sur le backdrop
+      if (detailsModal) {
+        detailsModal.addEventListener('click', (e) => {
+          const rect = detailsModal.getBoundingClientRect();
+          const isInDialog = (rect.top <= e.clientY && e.clientY <= rect.top + rect.height &&
+            rect.left <= e.clientX && e.clientX <= rect.left + rect.width);
+          if (!isInDialog) {
+            detailsModal.close();
+          }
+        });
       }
 
       // Vue Grille vs Liste

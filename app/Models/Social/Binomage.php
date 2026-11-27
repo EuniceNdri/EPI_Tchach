@@ -181,6 +181,47 @@ class Binomage
     }
 
     /**
+     * Récupère la liste de tous les mentors / étudiants de la même filière que l'utilisateur
+     */
+    public function getFiliereMentors(int $userId): array
+    {
+        $userStmt = $this->pdo->prepare("SELECT id, filiere_id, annee, role FROM utilisateurs WHERE id = ?");
+        $userStmt->execute([$userId]);
+        $currUser = $userStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$currUser) {
+            return [];
+        }
+
+        $filiereId = (int)($currUser['filiere_id'] ?? 0);
+
+        $sql = "SELECT u.id, u.nom, u.prenom, u.avatar_url, u.annee, u.biographie, f.nom AS filiere,
+                       (SELECT COUNT(*) FROM binomages b WHERE b.mentor_id = u.id AND b.statut = 'accepte') AS mentor_count,
+                       (SELECT b.statut FROM binomages b
+                        WHERE (b.mentor_id = u.id AND b.mentore_id = :uid)
+                           OR (b.mentore_id = u.id AND b.mentor_id = :uid)
+                        ORDER BY b.date_demande DESC LIMIT 1) AS relation_status
+                FROM utilisateurs u
+                LEFT JOIN filieres f ON f.id = u.filiere_id
+                WHERE u.role = 'etudiant'
+                  AND u.est_actif = 1
+                  AND u.id <> :uid
+                  AND u.annee >= 2";
+
+        if ($filiereId > 0) {
+            $sql .= " AND u.filiere_id = :filiere_id";
+            $sql .= " ORDER BY mentor_count ASC, u.prenom ASC, u.nom ASC";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(['uid' => $userId, 'filiere_id' => $filiereId]);
+        } else {
+            $sql .= " ORDER BY mentor_count ASC, u.prenom ASC, u.nom ASC LIMIT 25";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(['uid' => $userId]);
+        }
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
      * Envoie une demande de binômage (Mentoré 1ère année -> Mentor 2ème année+, même filière)
      */
     public function sendRequest(int $mentoreId, int $mentorId, string $message): string

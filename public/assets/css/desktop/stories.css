@@ -1,37 +1,17 @@
 .story-rail {
-  margin: 16px 0 20px;
-  padding: 16px 20px;
-  border: 1px solid #e8edf2;
-  border-radius: 18px;
+  margin: 0 0 1.25rem 0;
+  padding: 14px 18px;
+  border: 1px solid var(--campus-outline-light, #e8edf2);
+  border-radius: var(--campus-radius-lg, 18px);
   background: var(--campus-surface-card, #ffffff);
-  box-shadow: 0 4px 18px rgba(20, 42, 64, .06);
-  position: sticky;
-  top: 67px;
-  z-index: 35;
-  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Mode rétracté / compact lors du défilement */
-.story-rail.is-compact {
-  padding: 6px 14px;
-  margin: 6px 0 14px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  border-color: rgba(13, 148, 136, 0.25);
+  box-shadow: 0 2px 12px rgba(20, 42, 64, .04);
+  position: relative;
+  transition: all 0.2s ease;
 }
 
 [data-theme="dark"] .story-rail {
   background: var(--campus-surface-card, #1e293b);
   border-color: rgba(255, 255, 255, 0.08);
-}
-
-[data-theme="dark"] .story-rail.is-compact {
-  background: rgba(22, 27, 34, 0.94);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
 }
 
 .story-rail.is-compact .story-rail-heading p {

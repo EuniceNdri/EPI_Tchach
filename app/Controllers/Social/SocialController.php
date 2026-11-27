@@ -213,6 +213,14 @@ class SocialController
         $isOwnProfile = ((int)$currentUserId === (int)$targetUserId);
         $friends = $this->social->getFriends((int)$targetUserId);
         $pendingRequests = $isOwnProfile ? $this->social->getPendingRequests((int)$currentUserId) : [];
+        $outgoingRequests = $isOwnProfile ? $this->social->getOutgoingRequests((int)$currentUserId) : [];
+        $allCampusUsers = $isOwnProfile ? $this->social->getAllCampusUsers((int)$currentUserId) : [];
+        $filieres = [];
+        try {
+            $filieres = $this->pdo->query("SELECT id, nom FROM filieres ORDER BY nom")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $filieres = [];
+        }
         $suggestions = $isOwnProfile ? $this->social->getSuggestedMembers((int)$currentUserId, 8) : [];
         $unreadMessagesCount = $this->social->getUnreadMessageCount($currentUserId);
 

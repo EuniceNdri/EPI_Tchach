@@ -389,90 +389,6 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
         </div>
       </div>
 
-      <section class="story-rail" aria-label="Stories du campus" data-story-csrf="<?= htmlspecialchars($storyCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
-        <div class="story-rail-top-bar">
-          <div class="story-rail-heading">
-            <div>
-              <h2>Stories du campus</h2>
-              <p>Photos et statuts éphémères visibles 24 h</p>
-            </div>
-            <button type="button" class="story-create-button" id="openStoryComposer">
-              <span class="material-symbols-outlined">add_circle</span>
-              <span>Créer une story</span>
-            </button>
-          </div>
-
-          <!-- Filtres décoratifs pour trier et reconnaître les statuts -->
-          <div class="story-rail-filters" id="storyRailFilters" role="tablist" aria-label="Filtrer les stories">
-            <button type="button" class="story-rail-filter-btn is-active" data-rail-filter="all">
-              <span class="material-symbols-outlined">apps</span>
-              <span>Tous (<?= count($storyGroups) ?>)</span>
-            </button>
-            <button type="button" class="story-rail-filter-btn" data-rail-filter="amis">
-              <span class="material-symbols-outlined">diversity_3</span>
-              <span>👥 Amis</span>
-            </button>
-            <button type="button" class="story-rail-filter-btn" data-rail-filter="zones">
-              <span class="material-symbols-outlined">explore</span>
-              <span>🌐 Campus / Zones</span>
-            </button>
-            <button type="button" class="story-rail-filter-btn" data-rail-filter="unseen">
-              <span class="material-symbols-outlined">mark_chat_unread</span>
-              <span>⚡ Non vues</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="story-bubbles">
-          <?php foreach ($storyGroups as $group):
-            $groupJson = json_encode($group, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-            $initials = strtoupper(mb_substr((string)($group['name'] ?? 'E'), 0, 1));
-            $avatarPath = !empty($group['avatar_url']) ? url('public/' . ltrim((string)$group['avatar_url'], '/')) : '';
-            $stories = is_array($group['stories'] ?? null) ? $group['stories'] : [];
-            $storyCount = count($stories);
-            $isOwner = !empty($group['is_owner']);
-            $isFriend = !empty($group['is_friend']);
-            $hasAmisStory = false;
-            foreach ($stories as $s) {
-              if (isset($s['visibility']) && $s['visibility'] === 'amis') {
-                $hasAmisStory = true;
-                break;
-              }
-            }
-            $filterType = $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'amis' : 'zones');
-            $hasUnseen = !empty($group['has_unseen']);
-          ?>
-            <button type="button" class="story-bubble<?= $isOwner ? ' is-owner' : '' ?>" 
-              data-story-group="<?= htmlspecialchars((string)$groupJson, ENT_QUOTES, 'UTF-8') ?>"
-              data-story-type="<?= $filterType ?>"
-              data-story-unseen="<?= $hasUnseen ? '1' : '0' ?>">
-              <span class="story-avatar-wrap">
-                <span class="story-avatar <?= $isOwner ? 'is-owner-avatar' : ($isFriend || $hasAmisStory ? 'is-friend-avatar' : 'is-zone-avatar') ?><?= !$hasUnseen && !$isOwner ? ' is-viewed' : '' ?>">
-                  <?php if ($avatarPath !== ''): ?>
-                    <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" />
-                  <?php else: ?>
-                    <span><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
-                  <?php endif; ?>
-                </span>
-                <?php if ($storyCount > 1): ?>
-                  <span class="story-count-badge" title="<?= $storyCount ?> stories"><?= $storyCount ?></span>
-                <?php endif; ?>
-                <span class="story-origin-badge <?= $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'friend' : 'zone') ?>">
-                  <?= $isOwner ? '⭐' : ($isFriend || $hasAmisStory ? '👥' : '🌐') ?>
-                </span>
-              </span>
-              <span class="story-bubble-name"><?= $isOwner ? 'Votre story' : htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
-              <span class="story-source-badge <?= $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'friend' : 'public') ?>">
-                <?= $isOwner ? 'Vous' : (!empty($group['filiere']) ? htmlspecialchars((string)$group['filiere']) : ($isFriend || $hasAmisStory ? 'Ami' : 'Campus')) ?>
-              </span>
-            </button>
-          <?php endforeach; ?>
-          <?php if (!$storyGroups): ?>
-            <p class="story-empty">Aucune story pour le moment. Partagez la première !</p>
-          <?php endif; ?>
-        </div>
-      </section>
-
       <!-- Grille des 3 Colonnes -->
       <div class="campus-3col-grid">
         
@@ -624,6 +540,91 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               </form>
             </div>
           <?php else: ?>
+            <!-- Stories du campus intégrées au flux central -->
+            <section class="story-rail" aria-label="Stories du campus" data-story-csrf="<?= htmlspecialchars($storyCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+              <div class="story-rail-top-bar">
+                <div class="story-rail-heading">
+                  <div>
+                    <h2>Stories du campus</h2>
+                    <p>Photos et statuts éphémères visibles 24 h</p>
+                  </div>
+                  <button type="button" class="story-create-button" id="openStoryComposer">
+                    <span class="material-symbols-outlined">add_circle</span>
+                    <span>Créer une story</span>
+                  </button>
+                </div>
+
+                <!-- Filtres décoratifs pour trier et reconnaître les statuts -->
+                <div class="story-rail-filters" id="storyRailFilters" role="tablist" aria-label="Filtrer les stories">
+                  <button type="button" class="story-rail-filter-btn is-active" data-rail-filter="all">
+                    <span class="material-symbols-outlined">apps</span>
+                    <span>Tous (<?= count($storyGroups) ?>)</span>
+                  </button>
+                  <button type="button" class="story-rail-filter-btn" data-rail-filter="amis">
+                    <span class="material-symbols-outlined">diversity_3</span>
+                    <span>👥 Amis</span>
+                  </button>
+                  <button type="button" class="story-rail-filter-btn" data-rail-filter="zones">
+                    <span class="material-symbols-outlined">explore</span>
+                    <span>🌐 Campus / Zones</span>
+                  </button>
+                  <button type="button" class="story-rail-filter-btn" data-rail-filter="unseen">
+                    <span class="material-symbols-outlined">mark_chat_unread</span>
+                    <span>⚡ Non vues</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="story-bubbles">
+                <?php foreach ($storyGroups as $group):
+                  $groupJson = json_encode($group, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+                  $initials = strtoupper(mb_substr((string)($group['name'] ?? 'E'), 0, 1));
+                  $avatarPath = !empty($group['avatar_url']) ? url('public/' . ltrim((string)$group['avatar_url'], '/')) : '';
+                  $stories = is_array($group['stories'] ?? null) ? $group['stories'] : [];
+                  $storyCount = count($stories);
+                  $isOwner = !empty($group['is_owner']);
+                  $isFriend = !empty($group['is_friend']);
+                  $hasAmisStory = false;
+                  foreach ($stories as $s) {
+                    if (isset($s['visibility']) && $s['visibility'] === 'amis') {
+                      $hasAmisStory = true;
+                      break;
+                    }
+                  }
+                  $filterType = $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'amis' : 'zones');
+                  $hasUnseen = !empty($group['has_unseen']);
+                ?>
+                  <button type="button" class="story-bubble<?= $isOwner ? ' is-owner' : '' ?>" 
+                    data-story-group="<?= htmlspecialchars((string)$groupJson, ENT_QUOTES, 'UTF-8') ?>"
+                    data-story-type="<?= $filterType ?>"
+                    data-story-unseen="<?= $hasUnseen ? '1' : '0' ?>">
+                    <span class="story-avatar-wrap">
+                      <span class="story-avatar <?= $isOwner ? 'is-owner-avatar' : ($isFriend || $hasAmisStory ? 'is-friend-avatar' : 'is-zone-avatar') ?><?= !$hasUnseen && !$isOwner ? ' is-viewed' : '' ?>">
+                        <?php if ($avatarPath !== ''): ?>
+                          <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" />
+                        <?php else: ?>
+                          <span><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+                        <?php endif; ?>
+                      </span>
+                      <?php if ($storyCount > 1): ?>
+                        <span class="story-count-badge" title="<?= $storyCount ?> stories"><?= $storyCount ?></span>
+                      <?php endif; ?>
+                      <span class="story-origin-badge <?= $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'friend' : 'zone') ?>">
+                        <?= $isOwner ? '⭐' : ($isFriend || $hasAmisStory ? '👥' : '🌐') ?>
+                      </span>
+                    </span>
+                    <span class="story-bubble-name"><?= $isOwner ? 'Votre story' : htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="story-source-badge <?= $isOwner ? 'owner' : ($isFriend || $hasAmisStory ? 'friend' : 'public') ?>">
+                      <?= $isOwner ? 'Vous' : (!empty($group['filiere']) ? htmlspecialchars((string)$group['filiere']) : ($isFriend || $hasAmisStory ? 'Ami' : 'Campus')) ?>
+                    </span>
+                  </button>
+                <?php endforeach; ?>
+                <?php if (!$storyGroups): ?>
+                  <p class="story-empty">Aucune story pour le moment. Partagez la première !</p>
+                <?php endif; ?>
+              </div>
+            </section>
+
             <!-- 1. Compositeur In-Feed Interactif (3 types de posts) -->
             <div class="campus-composer-box">
               <div class="campus-composer-type-tabs">
@@ -798,11 +799,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
 
                 <!-- Corps du message -->
                 <div class="campus-post-body">
-                  <h3 class="campus-post-title">
-                    <a href="<?= $base ?>/salon?discussion=<?= $postId ?>" class="campus-post-title-link" data-open-drawer-discussion="<?= $postId ?>" title="Voir les commentaires et détails">
-                      <?= htmlspecialchars($post['titre']) ?>
-                    </a>
-                  </h3>
+                  <h3 class="campus-post-title"><?= htmlspecialchars($post['titre']) ?></h3>
                   
                   <?php if (trim($cleanContent) !== ''): ?>
                     <p class="campus-post-text"><?= nl2br(htmlspecialchars(trim($cleanContent))) ?></p>

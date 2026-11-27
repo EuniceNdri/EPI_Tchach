@@ -214,12 +214,14 @@ class SalonController {
         // Récupération de toutes les zones actives avec statut d'appartenance
         $allZonesStmt = $this->pdo->prepare("
             SELECT z.id, z.nom, z.type_zone, z.visibilite, z.description, z.createur_id, z.est_generale, z.date_creation,
+                   u.prenom AS createur_prenom, u.nom AS createur_nom,
                    az.role_dans_zone,
                    CASE WHEN az.utilisateur_id IS NOT NULL OR z.est_generale = 1 OR z.type_zone = 'generale' THEN 1 ELSE 0 END AS is_member,
                    (SELECT COUNT(*) FROM appartenance_zones members WHERE members.zone_id = z.id) AS membres_count,
                    (SELECT COUNT(*) FROM categories c WHERE c.zone_id = z.id AND c.est_active = 1) AS categories_count,
                    (SELECT COUNT(*) FROM publications p JOIN categories cp ON cp.id = p.categorie_id WHERE cp.zone_id = z.id) AS publications_count
             FROM zones z
+            LEFT JOIN utilisateurs u ON u.id = z.createur_id
             LEFT JOIN appartenance_zones az
               ON az.zone_id = z.id AND az.utilisateur_id = :uid
             WHERE z.est_active = 1

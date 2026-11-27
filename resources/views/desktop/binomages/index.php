@@ -14,6 +14,7 @@ $asset = is_string($assetBase ?? null) ? $assetBase : ($base !== '' ? $base . '/
 $csrfToken = is_string($csrfToken ?? null) ? $csrfToken : '';
 $userRole = is_array($userRole ?? null) ? $userRole : ['type' => 'none', 'annee' => 0, 'filiere_nom' => ''];
 $mentors = is_array($mentors ?? null) ? $mentors : [];
+$filiereMentors = is_array($filiereMentors ?? null) ? $filiereMentors : [];
 $incoming = is_array($incoming ?? null) ? $incoming : [];
 $outgoing = is_array($outgoing ?? null) ? $outgoing : [];
 $mentees = is_array($mentees ?? null) ? $mentees : [];
@@ -21,7 +22,10 @@ $mentor = is_array($mentor ?? null) ? $mentor : null;
 $isMentore = ($userRole['type'] === 'mentore');
 $isMentor = ($userRole['type'] === 'mentor');
 
-$defaultTab = $isMentore ? ($mentor ? 'mentor' : 'find') : 'mentees';
+// Les mentors / binômes disponibles pour sa filière
+$availableMentorsList = !empty($mentors) ? $mentors : $filiereMentors;
+
+$defaultTab = $isMentore ? ($mentor ? 'mentor' : 'find') : ($isMentor ? 'mentees' : 'filiere_mentors');
 $activeTab = $_GET['tab'] ?? $defaultTab;
 ?>
 <!DOCTYPE html>
@@ -482,6 +486,11 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
           <span>Demandes reçues</span>
           <?php if (count($incoming) > 0): ?><span class="binomage-counter-badge" style="background:#ef4444; color:#fff;"><?= count($incoming) ?></span><?php endif; ?>
         </a>
+        <a href="<?= $base ?>/binomage?tab=filiere_mentors" class="binomage-tab-btn <?= $activeTab === 'filiere_mentors' ? 'is-active' : '' ?>">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Binômes & Mentors de ma Filière</span>
+          <span class="binomage-counter-badge"><?= count($filiereMentors) ?></span>
+        </a>
       </nav>
 
       <!-- CONTENU ONGLET 1: MES MENTORÉS -->
@@ -605,23 +614,117 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
             <?php endforeach; ?>
           </div>
         <?php endif; ?>
+
+      <!-- CONTENU ONGLET 3: BINÔMES & MENTORS DE MA FILIÈRE -->
+      <?php elseif ($activeTab === 'filiere_mentors'): ?>
+        <?php if (empty($filiereMentors)): ?>
+          <div class="campus-empty-box" style="padding:3rem 1.5rem; text-align:center;">
+            <div style="font-size:3rem; margin-bottom:1rem;">🔍</div>
+            <h3 style="margin:0 0 0.5rem;">Aucun autre mentor répertorié</h3>
+            <p style="color:var(--profile-text-muted); max-width:500px; margin:0 auto;">
+              Aucun autre étudiant de 2ème ou 3ème année n'est actuellement inscrit dans votre filière (<?= htmlspecialchars($userRole['filiere_nom']) ?>).
+            </p>
+          </div>
+        <?php else: ?>
+          <div class="binomage-card-grid">
+            <?php foreach ($filiereMentors as $candidate): ?>
+              <article class="binomage-user-card">
+                <div>
+                  <div class="binomage-user-header">
+                    <div class="binomage-avatar">
+                      <?php if (!empty($candidate['avatar_url'])): ?>
+                        <img src="<?= htmlspecialchars(url('public/' . ltrim($candidate['avatar_url'], '/')), ENT_QUOTES, 'UTF-8') ?>" alt="">
+                      <?php else: ?>
+                        <?= htmlspecialchars(mb_substr($candidate['prenom'], 0, 1) . mb_substr($candidate['nom'], 0, 1)) ?>
+                      <?php endif; ?>
+                    </div>
+                    <div class="binomage-user-info">
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <h3 style="margin:0;"><?= htmlspecialchars($candidate['prenom'] . ' ' . $candidate['nom']) ?></h3>
+                        <?= renderUserBadges(getUserBadges($candidate), 2) ?>
+                      </div>
+                      <div class="binomage-user-sub">
+                        <?= htmlspecialchars($candidate['filiere'] ?? '') ?> · <?= (int)$candidate['annee'] ?>ème année
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="margin-top:0.75rem; font-size:0.8rem; color:var(--profile-text-muted); display:flex; align-items:center; gap:0.5rem;">
+                    <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
+                    <span>Accompagne actuellement : <?= (int)$candidate['mentor_count'] ?>/3 mentoré(s)</span>
+                  </div>
+                </div>
+
+                <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.5rem;">
+                  <a href="<?= $base ?>/profile?id=<?= (int)$candidate['id'] ?>" class="campus-profile-btn secondary" style="flex:1; text-align:center; text-decoration:none; font-size:0.8rem;">
+                    Profil
+                  </a>
+                  <a href="<?= $base ?>/messages?user=<?= (int)$candidate['id'] ?>" class="campus-profile-btn primary" style="flex:1; background:#0d9488; border-color:#0d9488; text-decoration:none; font-size:0.8rem; justify-content:center;">
+                    💬 Écrire
+                  </a>
+                </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+
       <?php endif; ?>
 
     <?php else: ?>
       <!-- AUTRE PROFIL (PROFESSEUR, ADMIN OU ÉTUDIANT SANS FILIÈRE) -->
-      <div class="campus-empty-box" style="padding:3rem 1.5rem; text-align:center;">
+      <div class="campus-empty-box" style="padding:2.5rem 1.5rem; text-align:center;">
         <div style="font-size:3rem; margin-bottom:1rem;">ℹ️</div>
         <h3 style="margin:0 0 0.5rem;">Programme de Binômage Étudiant</h3>
         <p style="color:var(--profile-text-muted); max-width:550px; margin:0 auto 1.25rem;">
           Le binômage s'adresse aux élèves de l'EPI : les étudiants de 1ère année (mentorés) sont accompagnés par les aînés de 2ème ou 3ème année (mentors) de leur filière respective.
         </p>
         <?php if ($userRole['annee'] === 0 || empty($userRole['filiere_nom'])): ?>
-          <p style="color:#0d9488; font-weight:700;">
-            Veuillez renseigner votre année et votre filière sur votre profil pour participer au programme.
+          <p style="color:#0d9488; font-weight:700; margin-bottom:1rem;">
+            Renseignez votre année et votre filière sur votre profil pour participer pleinement au programme de binômage.
           </p>
           <a href="<?= $base ?>/profile" class="campus-profile-btn primary" style="background:#0d9488; text-decoration:none;">
             Compléter mon profil
           </a>
+        <?php endif; ?>
+      </div>
+
+      <!-- Annuaire des Mentors Référents Disponibles -->
+      <div style="margin-top:2rem;">
+        <h3 style="font-size:1.15rem; font-weight:800; margin-bottom:1rem; color:var(--profile-text, #1e293b); display:flex; align-items:center; gap:0.5rem;">
+          <span>Mentors & Binômes Disponibles</span>
+          <span class="binomage-counter-badge"><?= count($filiereMentors) ?></span>
+        </h3>
+        <?php if (empty($filiereMentors)): ?>
+          <p style="color:var(--profile-text-muted);">Aucun mentor répertorié actuellement.</p>
+        <?php else: ?>
+          <div class="binomage-card-grid">
+            <?php foreach ($filiereMentors as $cand): ?>
+              <article class="binomage-user-card">
+                <div>
+                  <div class="binomage-user-header">
+                    <div class="binomage-avatar">
+                      <?php if (!empty($cand['avatar_url'])): ?>
+                        <img src="<?= htmlspecialchars(url('public/' . ltrim($cand['avatar_url'], '/')), ENT_QUOTES, 'UTF-8') ?>" alt="">
+                      <?php else: ?>
+                        <?= htmlspecialchars(mb_substr($cand['prenom'], 0, 1) . mb_substr($cand['nom'], 0, 1)) ?>
+                      <?php endif; ?>
+                    </div>
+                    <div class="binomage-user-info">
+                      <h3 style="margin:0;"><?= htmlspecialchars($cand['prenom'] . ' ' . $cand['nom']) ?></h3>
+                      <div class="binomage-user-sub">
+                        <?= htmlspecialchars($cand['filiere'] ?? '') ?> · <?= (int)$cand['annee'] ?>ème année
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.75rem;">
+                  <a href="<?= $base ?>/profile?id=<?= (int)$cand['id'] ?>" class="campus-profile-btn secondary" style="flex:1; text-align:center; font-size:0.8rem; text-decoration:none;">
+                    Profil
+                  </a>
+                </div>
+              </article>
+            <?php endforeach; ?>
+          </div>
         <?php endif; ?>
       </div>
     <?php endif; ?>

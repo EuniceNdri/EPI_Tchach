@@ -1157,9 +1157,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const openDiscussionDrawer = async (publicationId) => {
     if (!commentsDrawer) return;
 
+    // Vérifier si la publication autorise les commentaires (type = discussion)
+    const activeCard = document.querySelector(`article[data-live-publication-id="${publicationId}"]`);
+    if (activeCard && activeCard.dataset.postType && activeCard.dataset.postType !== "discussion") {
+      if (typeof window.showCampusToast === "function") {
+        window.showCampusToast("L'espace discussion est réservé aux publications de type Discussion.", "info");
+      }
+      return;
+    }
+
     // Mise en surbrillance de la carte active dans le fil
     document.querySelectorAll(".campus-post-card.is-active-discussion").forEach(el => el.classList.remove("is-active-discussion"));
-    const activeCard = document.querySelector(`article[data-live-publication-id="${publicationId}"]`);
     if (activeCard) {
       activeCard.classList.add("is-active-discussion");
     }
@@ -1352,40 +1360,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Intercepter les clics sur les cartes ou boutons de discussion du salon
+  // Intercepter les clics uniquement sur les boutons d'ouverture de discussion
   document.addEventListener("click", (e) => {
-    // 1. Bouton spécifique [data-open-drawer-discussion] ou lien de discussion
+    // Bouton spécifique [data-open-drawer-discussion]
     const btn = e.target.closest("[data-open-drawer-discussion]");
     if (btn) {
+      const card = btn.closest(".campus-post-card");
+      if (card && card.dataset.postType && card.dataset.postType !== "discussion") {
+        return; // Ne pas ouvrir pour les annonces et sondages
+      }
       const pubId = btn.dataset.openDrawerDiscussion;
       if (pubId) {
         e.preventDefault();
         openDiscussionDrawer(pubId);
-        return;
-      }
-    }
-
-    // 2. Clic sur le titre de la publication dans le fil (tous types : discussion, sondage, annonce)
-    const postTitleLink = e.target.closest(".campus-post-title-link");
-    if (postTitleLink) {
-      e.preventDefault();
-      const postCard = postTitleLink.closest(".campus-post-card");
-      const pubId = postTitleLink.dataset.openDrawerDiscussion || postCard?.dataset.livePublicationId || postCard?.dataset.publicationCard;
-      if (pubId) {
-        openDiscussionDrawer(pubId);
-        return;
-      }
-    }
-
-    // 3. Clic général sur la carte si l'utilisateur clique hors boutons interactifs
-    const postCard = e.target.closest(".campus-post-card");
-    if (postCard && postCard.dataset.postType === "discussion") {
-      const isInteractive = e.target.closest("button, a, input, textarea, select, .epi-reaction-picker, .campus-code-block, fieldset");
-      if (!isInteractive) {
-        const pubId = postCard.dataset.livePublicationId || postCard.dataset.publicationCard;
-        if (pubId) {
-          openDiscussionDrawer(pubId);
-        }
       }
     }
   });

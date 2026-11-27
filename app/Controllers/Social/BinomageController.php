@@ -30,6 +30,7 @@ class BinomageController
 
         $userRole = $this->binomage->getUserBinomageRole($userId);
         $mentors = $this->binomage->getAvailableMentors($userId);
+        $filiereMentors = $this->binomage->getFiliereMentors($userId);
         $incoming = $this->binomage->getIncomingRequests($userId);
         $outgoing = $this->binomage->getOutgoingRequests($userId);
         $mentees = $this->binomage->getMentees($userId);

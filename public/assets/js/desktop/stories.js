@@ -287,26 +287,6 @@
     });
   });
 
-  // Mode rétracté lors du défilement
-  const railElement = document.querySelector('.story-rail');
-  if (railElement) {
-    let isTicking = false;
-    window.addEventListener('scroll', () => {
-      if (!isTicking) {
-        window.requestAnimationFrame(() => {
-          const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
-          if (scrollY > 140) {
-            railElement.classList.add('is-compact');
-          } else if (scrollY < 80) {
-            railElement.classList.remove('is-compact');
-          }
-          isTicking = false;
-        });
-        isTicking = true;
-      }
-    }, { passive: true });
-  }
-
   document.getElementById('storyImage')?.addEventListener('change', (event) => {
     const file = event.target.files?.[0];
     if (file && file.size > 10 * 1024 * 1024) {
