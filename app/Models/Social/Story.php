@@ -11,7 +11,8 @@ final class Story
         $statement = $this->pdo->prepare(
             "SELECT s.id, s.utilisateur_id, s.type_contenu, s.texte, s.image_url,
                     s.visibilite, s.date_creation, s.date_expiration,
-                    u.prenom, u.nom, u.avatar_url, u.filiere, u.classe, u.role,
+                    u.prenom, u.nom, u.avatar_url, u.role,
+                    COALESCE(f.code, f.nom, '') AS filiere,
                     EXISTS(
                         SELECT 1 FROM story_vues sv
                         WHERE sv.story_id = s.id AND sv.utilisateur_id = :viewer_view
@@ -27,6 +28,7 @@ final class Story
                     (SELECT COUNT(*) FROM story_vues sv2 WHERE sv2.story_id = s.id) AS nombre_vues
              FROM stories s
              JOIN utilisateurs u ON u.id = s.utilisateur_id
+             LEFT JOIN filieres f ON f.id = u.filiere_id
              WHERE s.est_active = 1
                AND s.date_expiration > NOW()
                AND (
@@ -65,7 +67,6 @@ final class Story
                     'name' => trim($story['prenom'] . ' ' . $story['nom']),
                     'avatar_url' => $story['avatar_url'],
                     'filiere' => $story['filiere'] ?? '',
-                    'classe' => $story['classe'] ?? '',
                     'role' => $story['role'] ?? 'etudiant',
                     'is_friend' => (bool)$story['est_ami'],
                     'is_owner' => $authorId === $viewerId,
