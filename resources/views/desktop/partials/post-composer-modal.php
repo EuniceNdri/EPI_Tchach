@@ -139,4 +139,55 @@ $composerInitial = mb_substr((string)($_SESSION['user_prenom'] ?? 'M'), 0, 1, 'U
     </form>
   </div>
 </div>
+
+<!-- Modale de redimensionnement d'image dans la publication -->
+<div id="composerImageResizeModal" class="campus-attachment-modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" style="display:none; z-index:2200;">
+  <div class="campus-attachment-modal-dialog" style="max-width:760px;">
+    <div class="campus-attachment-modal-header">
+      <div class="campus-attachment-modal-info">
+        <div class="campus-attachment-icon-pill">
+          <span class="material-symbols-outlined">crop</span>
+        </div>
+        <div>
+          <h3 class="campus-attachment-title">Redimensionner et ajuster l'image</h3>
+          <div class="campus-attachment-details">Ajustez la taille et le cadrage pour une lisibilité optimale</div>
+        </div>
+      </div>
+      <button type="button" class="campus-preview-tool-btn close-btn" id="closeComposerResizeBtn" aria-label="Fermer">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <div class="campus-attachment-modal-body" style="min-height:360px; max-height:55vh; padding:1.25rem;">
+      <div id="composerResizeViewport" style="width:100%; height:100%; min-height:320px; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:12px; background:#020617; position:relative;">
+        <canvas id="composerResizeCanvas" style="max-width:100%; max-height:50vh; object-fit:contain; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.5);"></canvas>
+      </div>
+    </div>
+
+    <div style="background:#0f172a; padding:1rem 1.5rem; border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:0.75rem;">
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <span style="font-size:0.8rem; color:#94a3b8; font-weight:600;">Résolution max :</span>
+          <select id="composerResizeMaxDimension" class="campus-select-filter" style="padding:4px 10px; font-size:0.8rem;">
+            <option value="1920">1920px (Haute qualité)</option>
+            <option value="1280" selected>1280px (Recommandé Web)</option>
+            <option value="800">800px (Léger & Rapide)</option>
+            <option value="600">600px (Compact)</option>
+          </select>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <span style="font-size:0.8rem; color:#94a3b8; font-weight:600;">Zoom :</span>
+          <input type="range" id="composerResizeZoom" min="0.5" max="2" step="0.05" value="1" style="width:120px;" />
+          <span id="composerResizeZoomLabel" style="font-size:0.78rem; color:#cbd5e1; min-width:38px;">100%</span>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem; margin-top:0.25rem;">
+        <button type="button" class="campus-preview-tool-btn" id="cancelComposerResizeBtn">Annuler</button>
+        <button type="button" class="campus-preview-tool-btn highlight" id="applyComposerResizeBtn">Appliquer à la publication</button>
+      </div>
+    </div>
+  </div>
+</div>
 <script src="<?= htmlspecialchars($asset, ENT_QUOTES, 'UTF-8') ?>/js/desktop/post-composer.js?v=<?= (int)filemtime(ROOT_PATH . '/public/assets/js/desktop/post-composer.js') ?>" defer></script>

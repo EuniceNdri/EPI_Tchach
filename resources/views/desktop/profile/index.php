@@ -259,9 +259,11 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
               <!-- Avatar avec bague et micro-dot actif -->
               <div class="campus-profile-avatar-wrap">
                 <div class="campus-profile-avatar-box">
-                  <span class="profile-dynamic-initials"><?= htmlspecialchars($initials) ?></span>
                   <?php if (!empty($user['avatar_url'])): ?>
-                    <img class="campus-profile-avatar-img profile-avatar-image" src="<?= htmlspecialchars(url('public/' . ltrim($user['avatar_url'], '/')), ENT_QUOTES, 'UTF-8') ?>" alt="Photo de <?= htmlspecialchars($sessionFullName) ?>" />
+                    <img class="campus-profile-avatar-img profile-avatar-image" src="<?= htmlspecialchars(url('public/' . ltrim($user['avatar_url'], '/')), ENT_QUOTES, 'UTF-8') ?>" alt="Photo de <?= htmlspecialchars($sessionFullName) ?>" onerror="this.style.display='none'; const init = this.parentElement.querySelector('.profile-dynamic-initials'); if (init) init.style.setProperty('display', 'flex', 'important');" />
+                    <span class="profile-dynamic-initials" style="display:none !important;"><?= htmlspecialchars($initials) ?></span>
+                  <?php else: ?>
+                    <span class="profile-dynamic-initials"><?= htmlspecialchars($initials) ?></span>
                   <?php endif; ?>
                 </div>
                 <span class="campus-status-dot-active" title="Membre actif sur le campus"></span>
@@ -916,8 +918,13 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
 
           <div class="avatar-edit-preview-row">
             <div class="avatar-edit-circle">
-              <span class="profile-dynamic-initials"><?= htmlspecialchars($initials) ?></span>
-              <img id="editAvatarPreview" class="profile-avatar-image" src="<?= !empty($user['avatar_url']) ? htmlspecialchars(url('public/' . ltrim($user['avatar_url'], '/')), ENT_QUOTES, 'UTF-8') : '' ?>" alt="Aperçu" <?= empty($user['avatar_url']) ? 'hidden' : '' ?> />
+              <?php if (!empty($user['avatar_url'])): ?>
+                <img id="editAvatarPreview" class="profile-avatar-image" src="<?= htmlspecialchars(url('public/' . ltrim($user['avatar_url'], '/')), ENT_QUOTES, 'UTF-8') ?>" alt="Aperçu" onerror="this.style.display='none'; const init = this.parentElement.querySelector('.profile-dynamic-initials'); if (init) init.style.setProperty('display', 'flex', 'important');" />
+                <span class="profile-dynamic-initials" style="display:none !important;"><?= htmlspecialchars($initials) ?></span>
+              <?php else: ?>
+                <img id="editAvatarPreview" class="profile-avatar-image" src="" alt="Aperçu" hidden style="display:none !important;" />
+                <span class="profile-dynamic-initials"><?= htmlspecialchars($initials) ?></span>
+              <?php endif; ?>
             </div>
             <div>
               <button type="button" class="campus-profile-btn secondary" id="triggerAvatarUploadBtn">

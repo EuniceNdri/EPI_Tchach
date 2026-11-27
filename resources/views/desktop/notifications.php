@@ -1089,6 +1089,33 @@ $displayUnreadCount = max($unreadCount, $countUnreadDynamic);
     function openQuickSettingsModal() {
       triggerToast('Panneau des préférences de notification ouvert');
     }
+
+    // ============================================================
+    // Polling en Temps Réel des Notifications
+    // ============================================================
+    let lastNotifCount = parseInt(document.getElementById('unread-counter-badge')?.innerText, 10) || 0;
+    setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const res = await fetch(`${BASE_URL}/notifications/unread-count`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.success && typeof data.count === 'number') {
+          if (data.count !== lastNotifCount) {
+            const diff = data.count - lastNotifCount;
+            lastNotifCount = data.count;
+            updateUnreadBadgeCount(diff);
+            if (diff > 0) {
+              triggerToast(`${diff} nouvelle${diff > 1 ? 's' : ''} notification${diff > 1 ? 's' : ''} reçue${diff > 1 ? 's' : ''} !`);
+            }
+          }
+        }
+      } catch (e) {
+        // Aléa réseau silencieux
+      }
+    }, 10000);
   </script>
 </body>
 </html>

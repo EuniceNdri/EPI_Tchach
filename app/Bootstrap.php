@@ -233,9 +233,9 @@ if (!function_exists('renderAvatar')) {
                 $imgSrc = url('public/' . ltrim($cleanAvatar, '/'));
             }
             $escapedSrc = htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8');
-            return "<div class=\"{$classes}\" style=\"width:{$size}px; height:{$size}px; font-size:{$fontSize}px;\" title=\"{$escapedName}\">"
-                 . "<img class=\"campus-avatar-img\" src=\"{$escapedSrc}\" alt=\"{$escapedName}\" loading=\"lazy\" onerror=\"this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';\" />"
-                 . "<span class=\"campus-avatar-fallback\" style=\"display:none; background:{$bg};\">{$initial}</span>"
+            return "<div class=\"{$classes}\" style=\"width:{$size}px; height:{$size}px; font-size:{$fontSize}px; position:relative; overflow:hidden; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;\" title=\"{$escapedName}\">"
+                 . "<img class=\"campus-avatar-img\" src=\"{$escapedSrc}\" alt=\"{$escapedName}\" loading=\"lazy\" style=\"width:100%; height:100%; object-fit:cover; border-radius:50%; display:block;\" onerror=\"this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.setProperty('display', 'flex', 'important');\" />"
+                 . "<span class=\"campus-avatar-fallback\" style=\"display:none !important; width:100%; height:100%; border-radius:50%; align-items:center; justify-content:center; color:#fff; font-weight:800; background:{$bg};\">{$initial}</span>"
                  . $dotHtml
                  . "</div>";
         }

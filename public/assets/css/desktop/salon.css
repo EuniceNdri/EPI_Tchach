@@ -1391,6 +1391,12 @@ h1, h2, h3, h4, h5, h6, .font-headline {
   letter-spacing: -0.5px;
 }
 
+.campus-avatar-fallback[style*="display:none"],
+.campus-avatar-fallback[style*="display: none"],
+.campus-avatar-img:not([style*="display: none"]):not([style*="display:none"]) ~ .campus-avatar-fallback {
+  display: none !important;
+}
+
 .campus-online-dot {
   position: absolute;
   bottom: 0;
@@ -4086,4 +4092,303 @@ body.community-shell .epi-salon-grid.has-rightbar {
 .campus-tag-empty p {
   margin: 0;
   font-size: .82rem;
+}
+
+/* ==============================================================
+ * MODALE PRÉVISUALISATION DÉTAILLÉE DES PIÈCES JOINTES & DOCS
+ * ============================================================== */
+.campus-attachment-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(10, 15, 29, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.campus-attachment-modal-dialog {
+  background: #0f172a;
+  color: #f8fafc;
+  width: 100%;
+  max-width: 1100px;
+  max-height: 92vh;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.campus-attachment-modal-header {
+  height: 64px;
+  background: #1e293b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+
+.campus-attachment-modal-info {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.campus-attachment-icon-pill {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(13, 148, 136, 0.2);
+  color: #2dd4bf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.campus-attachment-meta-wrap {
+  min-width: 0;
+}
+
+.campus-attachment-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+}
+
+.campus-attachment-details {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.campus-attachment-counter {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.campus-attachment-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.campus-attachment-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 2px 6px;
+  margin-right: 0.25rem;
+}
+
+.campus-preview-zoom-level {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  padding: 0 6px;
+  min-width: 42px;
+  text-align: center;
+}
+
+.campus-preview-tool-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: all 0.15s ease;
+  text-decoration: none;
+}
+
+.campus-preview-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.campus-preview-tool-btn.highlight {
+  background: #0d9488;
+  color: #ffffff;
+  border-color: #0d9488;
+  padding: 6px 14px;
+  border-radius: 8px;
+}
+
+.campus-preview-tool-btn.highlight:hover {
+  background: #0f766e;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.35);
+}
+
+.campus-preview-tool-btn.close-btn {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.campus-preview-tool-btn.close-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.campus-attachment-modal-body {
+  position: relative;
+  flex: 1;
+  min-height: 480px;
+  max-height: calc(92vh - 110px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #090d16;
+  padding: 1rem;
+}
+
+.campus-preview-viewport {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+
+#previewImageElement {
+  max-width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  transition: transform 0.18s ease-out;
+  user-select: none;
+}
+
+.campus-preview-pdf-frame {
+  width: 100%;
+  height: 74vh;
+  border: none;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.campus-preview-doc-card {
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 2.5rem 3rem;
+  text-align: center;
+  max-width: 480px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+}
+
+.campus-preview-doc-icon-box {
+  width: 80px;
+  height: 80px;
+  border-radius: 20px;
+  background: rgba(13, 148, 136, 0.15);
+  color: #2dd4bf;
+  margin: 0 auto 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.campus-preview-doc-card h4 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  color: #ffffff;
+  word-break: break-all;
+}
+
+.campus-preview-doc-card p {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.campus-preview-doc-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.campus-preview-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  transition: all 0.2s ease;
+}
+
+.campus-preview-nav-btn:hover {
+  background: #0d9488;
+  transform: translateY(-50%) scale(1.08);
+}
+
+.campus-preview-nav-btn.prev {
+  left: 1.25rem;
+}
+
+.campus-preview-nav-btn.next {
+  right: 1.25rem;
+}
+
+.campus-attachment-modal-footer {
+  height: 38px;
+  background: #0b1120;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  font-size: 0.75rem;
+  color: #64748b;
+  flex-shrink: 0;
 }

@@ -1152,7 +1152,7 @@ if (!empty($messages)) {
       if (friend) {
         const friendName = (friend.prenom + ' ' + friend.nom).trim();
         const friendAvatar = friend.avatar_url ? (baseUrl + '/public/' + friend.avatar_url.replace(/^\//, '')) : '';
-        const friendFiliere = friend.filiere || 'Informatique';
+        const friendFiliere = friend.filiere || 'Campus';
 
         // 1. Mise à jour de l'en-tête
         let headerHtml = `
@@ -1380,6 +1380,86 @@ if (!empty($messages)) {
     }
 
     setupComposer();
+
+    // ============================================================
+    // 9. Réactivité en Temps Réel (Polling Intelligent du Chat)
+    // ============================================================
+    let isPollingChat = false;
+
+    async function pollChatMessages() {
+      if (isPollingChat || document.visibilityState !== 'visible') return;
+      const currentParams = new URLSearchParams(window.location.search);
+      const currentUserId = currentParams.get('user');
+      const currentGroupId = currentParams.get('group');
+
+      if (!currentUserId && !currentGroupId) return;
+
+      isPollingChat = true;
+      try {
+        const pollUrl = window.location.pathname + window.location.search + (window.location.search.includes('?') ? '&' : '?') + 'ajax=1';
+        const res = await fetch(pollUrl, {
+          headers: { 'Accept': 'application/json' },
+          cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.success) return;
+
+        const messages = currentGroupId ? (data.groupMessages || []) : (data.messages || []);
+        const stream = document.getElementById('messages-stream');
+        if (!stream) return;
+
+        const currentCount = stream.querySelectorAll('.animate-fade-in, [data-msg-id], .group').length;
+
+        if (messages.length > currentCount) {
+          const newMessages = messages.slice(currentCount);
+          newMessages.forEach(msg => {
+            const isMe = Number(msg.emetteur_id || msg.expediteur_id || msg.utilisateur_id) === Number(data.currentUserId);
+            const timeStr = msg.date_envoi ? msg.date_envoi.substring(11, 16) : new Date().toLocaleTimeString().substring(0, 5);
+            const bubble = document.createElement('div');
+            if (isMe) {
+              bubble.className = 'flex flex-col items-end max-w-[85%] sm:max-w-xl ml-auto group animate-fade-in';
+              bubble.innerHTML = `
+                <div class="p-space-md rounded-2xl rounded-tr-sm bg-primary-container text-on-primary-container shadow-[0_2px_10px_-2px_rgba(0,104,95,0.2)] font-body-md text-body-md leading-relaxed relative">
+                  ${escapeHtml(msg.contenu).replace(/\n/g, '<br>')}
+                  <div class="flex items-center justify-end gap-1.5 mt-1.5 text-on-primary-container/80 font-label-sm text-[11px]">
+                    <span>${timeStr}</span>
+                    <span class="material-symbols-outlined text-secondary-container text-sm">done_all</span>
+                  </div>
+                </div>
+              `;
+            } else {
+              const senderName = data.selectedFriend ? data.selectedFriend.prenom : (msg.prenom || 'Camarade');
+              bubble.className = 'flex flex-col items-start max-w-[85%] sm:max-w-xl group animate-fade-in';
+              bubble.innerHTML = `
+                <div class="flex items-baseline gap-2 mb-1 px-1">
+                  <span class="font-label-sm text-label-sm font-bold text-on-surface">${escapeHtml(senderName)}</span>
+                  <span class="font-body-sm text-[11px] text-outline">${timeStr}</span>
+                </div>
+                <div class="p-space-md rounded-2xl rounded-tl-sm bg-surface-container-lowest shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06)] text-on-surface font-body-md text-body-md leading-relaxed relative border border-surface-container/40">
+                  ${escapeHtml(msg.contenu).replace(/\n/g, '<br>')}
+                </div>
+              `;
+            }
+            stream.appendChild(bubble);
+          });
+          scrollToBottom();
+
+          if (messages.length > 0) {
+            const lastMsg = messages[messages.length - 1];
+            const activeCard = document.querySelector('.dynamic-chat-link.is-active .last-msg-text');
+            if (activeCard && lastMsg) activeCard.textContent = lastMsg.contenu;
+          }
+        }
+      } catch (err) {
+        // En cas d'aléa réseau temporaire
+      } finally {
+        isPollingChat = false;
+      }
+    }
+
+    // Polling toutes les 3.5 secondes
+    setInterval(pollChatMessages, 3500);
   </script>
 </body>
 </html>

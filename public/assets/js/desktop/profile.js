@@ -313,8 +313,12 @@ document.addEventListener("DOMContentLoaded", () => {
         avatarPreviewUrl = URL.createObjectURL(acceptedAvatarFile);
         avatarPreview.src = avatarPreviewUrl;
         avatarPreview.hidden = false;
+        avatarPreview.style.display = "block";
         const initials = avatarPreview.parentElement?.querySelector(".profile-dynamic-initials");
-        if (initials) initials.hidden = true;
+        if (initials) {
+          initials.hidden = true;
+          initials.style.setProperty("display", "none", "important");
+        }
         closeCropModal(false);
       }, "image/jpeg", 0.92);
     });
@@ -370,12 +374,21 @@ document.addEventListener("DOMContentLoaded", () => {
             if (data.user.avatar_url) {
               image.src = data.user.avatar_url;
               image.hidden = false;
+              image.style.display = "block";
             } else {
               image.removeAttribute("src");
               image.hidden = true;
+              image.style.display = "none";
             }
             const fallback = image.parentElement?.querySelector(".profile-dynamic-initials, .epi-avatar-fallback");
-            if (fallback) fallback.hidden = Boolean(data.user.avatar_url);
+            if (fallback) {
+              fallback.hidden = Boolean(data.user.avatar_url);
+              if (data.user.avatar_url) {
+                fallback.style.setProperty("display", "none", "important");
+              } else {
+                fallback.style.setProperty("display", "flex", "important");
+              }
+            }
           });
 
           // Mettre à jour la biographie

@@ -398,6 +398,26 @@ document.addEventListener("DOMContentLoaded", () => {
                     size.style.color = "var(--community-muted)";
                     info.append(name, size);
 
+                    const actionsCol = document.createElement("div");
+                    actionsCol.style.display = "flex";
+                    actionsCol.style.alignItems = "center";
+                    actionsCol.style.gap = "6px";
+
+                    if (file.type.startsWith("image/")) {
+                        const resizeBtn = document.createElement("button");
+                        resizeBtn.type = "button";
+                        resizeBtn.className = "campus-btn-outline";
+                        resizeBtn.dataset.resizeAttachment = String(index);
+                        resizeBtn.style.padding = "3px 8px";
+                        resizeBtn.style.fontSize = "0.72rem";
+                        resizeBtn.style.borderRadius = "6px";
+                        resizeBtn.style.display = "inline-flex";
+                        resizeBtn.style.alignItems = "center";
+                        resizeBtn.style.gap = "3px";
+                        resizeBtn.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px;">crop</span> <span>Ajuster</span>`;
+                        actionsCol.append(resizeBtn);
+                    }
+
                     const remove = document.createElement("button");
                     remove.type = "button";
                     remove.className = "epi-modal-close";
@@ -405,7 +425,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     remove.setAttribute("aria-label", `Retirer ${file.name}`);
                     remove.textContent = "×";
                     remove.style.fontSize = "1.2rem";
-                    item.append(info, remove);
+                    actionsCol.append(remove);
+
+                    item.append(info, actionsCol);
                     attachmentPreview.append(item);
                 });
             };
@@ -421,6 +443,16 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
             attachmentPreview?.addEventListener("click", (event) => {
+                const resizeButton = event.target.closest("[data-resize-attachment]");
+                if (resizeButton && attachmentInput) {
+                    const resizeIndex = Number(resizeButton.dataset.resizeAttachment);
+                    const files = Array.from(attachmentInput.files || []);
+                    if (files[resizeIndex]) {
+                        openImageResizeModal(files[resizeIndex], resizeIndex);
+                    }
+                    return;
+                }
+
                 const removeButton = event.target.closest("[data-remove-attachment]");
                 if (!removeButton || !attachmentInput) return;
 
@@ -1431,6 +1463,311 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
+  // ============================================================
+  // REDIMENSIONNEMENT D'IMAGE DANS LE COMPOSER
+  // ============================================================
+  const resizeModal = document.getElementById("composerImageResizeModal");
+  const resizeCanvas = document.getElementById("composerResizeCanvas");
+  const resizeMaxDim = document.getElementById("composerResizeMaxDimension");
+  const resizeZoom = document.getElementById("composerResizeZoom");
+  const resizeZoomLabel = document.getElementById("composerResizeZoomLabel");
+  const closeResizeBtn = document.getElementById("closeComposerResizeBtn");
+  const cancelResizeBtn = document.getElementById("cancelComposerResizeBtn");
+  const applyResizeBtn = document.getElementById("applyComposerResizeBtn");
+
+  let activeResizeFile = null;
+  let activeResizeIndex = -1;
+  let resizeSourceImage = null;
+
+  const closeImageResizeModal = () => {
+    if (!resizeModal) return;
+    resizeModal.style.display = "none";
+    resizeModal.setAttribute("aria-hidden", "true");
+    activeResizeFile = null;
+    activeResizeIndex = -1;
+    resizeSourceImage = null;
+  };
+
+  const renderResizeCanvas = () => {
+    if (!resizeCanvas || !resizeSourceImage) return;
+    const ctx = resizeCanvas.getContext("2d");
+    if (!ctx) return;
+
+    const maxDim = Number(resizeMaxDim?.value || 1280);
+    const zoom = Number(resizeZoom?.value || 1);
+    if (resizeZoomLabel) {
+      resizeZoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    let targetWidth = resizeSourceImage.naturalWidth;
+    let targetHeight = resizeSourceImage.naturalHeight;
+
+    if (targetWidth > maxDim || targetHeight > maxDim) {
+      if (targetWidth >= targetHeight) {
+        targetHeight = Math.round((targetHeight * maxDim) / targetWidth);
+        targetWidth = maxDim;
+      } else {
+        targetWidth = Math.round((targetWidth * maxDim) / targetHeight);
+        targetHeight = maxDim;
+      }
+    }
+
+    targetWidth = Math.round(targetWidth * zoom);
+    targetHeight = Math.round(targetHeight * zoom);
+
+    resizeCanvas.width = targetWidth;
+    resizeCanvas.height = targetHeight;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(resizeSourceImage, 0, 0, targetWidth, targetHeight);
+  };
+
+  const openImageResizeModal = (file, index) => {
+    if (!resizeModal || !resizeCanvas || !file) return;
+    activeResizeFile = file;
+    activeResizeIndex = index;
+
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      resizeSourceImage = img;
+      if (resizeZoom) resizeZoom.value = "1";
+      renderResizeCanvas();
+      URL.revokeObjectURL(objUrl);
+      resizeModal.style.display = "flex";
+      resizeModal.setAttribute("aria-hidden", "false");
+    };
+    img.src = objUrl;
+  };
+
+  closeResizeBtn?.addEventListener("click", closeImageResizeModal);
+  cancelResizeBtn?.addEventListener("click", closeImageResizeModal);
+  resizeMaxDim?.addEventListener("change", renderResizeCanvas);
+  resizeZoom?.addEventListener("input", renderResizeCanvas);
+
+  applyResizeBtn?.addEventListener("click", () => {
+    if (!resizeCanvas || !activeResizeFile || activeResizeIndex < 0 || !attachmentInput) return;
+    resizeCanvas.toBlob((blob) => {
+      if (!blob) return;
+      const newFile = new File([blob], activeResizeFile.name, {
+        type: activeResizeFile.type.startsWith("image/png") ? "image/png" : "image/jpeg",
+        lastModified: Date.now()
+      });
+
+      const files = Array.from(attachmentInput.files || []);
+      const transfer = new DataTransfer();
+      files.forEach((f, i) => {
+        if (i === activeResizeIndex) {
+          transfer.items.add(newFile);
+        } else {
+          transfer.items.add(f);
+        }
+      });
+      attachmentInput.files = transfer.files;
+      renderAttachmentPreview();
+      closeImageResizeModal();
+      if (typeof window.showFeedback === "function") {
+        window.showFeedback("Image ajustée avec succès !", "success");
+      }
+    }, activeResizeFile.type.startsWith("image/png") ? "image/png" : "image/jpeg", 0.90);
+  });
+
+  // ============================================================
+  // MODALE DE PRÉVISUALISATION DÉTAILLÉE DES PIÈCES JOINTES & DOCS
+  // ============================================================
+  const previewModal = document.getElementById("campusAttachmentPreviewModal");
+  const previewTitle = document.getElementById("previewAttachmentTitle");
+  const previewSize = document.getElementById("previewAttachmentSize");
+  const previewType = document.getElementById("previewAttachmentType");
+  const previewCounter = document.getElementById("previewAttachmentCounter");
+  const previewIcon = document.getElementById("previewAttachmentIcon");
+  const previewZoomControls = document.getElementById("previewZoomControls");
+  const previewZoomInBtn = document.getElementById("previewZoomInBtn");
+  const previewZoomOutBtn = document.getElementById("previewZoomOutBtn");
+  const previewZoomResetBtn = document.getElementById("previewZoomResetBtn");
+  const previewZoomLevel = document.getElementById("previewZoomLevel");
+  const previewOpenNewTabBtn = document.getElementById("previewOpenNewTabBtn");
+  const previewDownloadBtn = document.getElementById("previewDownloadBtn");
+  const closePreviewBtn = document.getElementById("closeAttachmentPreviewBtn");
+  const previewNavPrev = document.getElementById("previewNavPrev");
+  const previewNavNext = document.getElementById("previewNavNext");
+  const previewImageEl = document.getElementById("previewImageElement");
+  const previewPdfFrame = document.getElementById("previewPdfFrame");
+  const previewDocCard = document.getElementById("previewDocCard");
+  const previewDocCardName = document.getElementById("previewDocCardName");
+  const previewDocCardSize = document.getElementById("previewDocCardSize");
+  const previewDocCardDownloadBtn = document.getElementById("previewDocCardDownloadBtn");
+
+  let currentGallery = [];
+  let currentGalleryIndex = 0;
+  let currentImageZoom = 1;
+
+  const updateImageZoom = (zoom) => {
+    currentImageZoom = Math.min(3, Math.max(0.5, zoom));
+    if (previewImageEl) {
+      previewImageEl.style.transform = `scale(${currentImageZoom})`;
+    }
+    if (previewZoomLevel) {
+      previewZoomLevel.textContent = `${Math.round(currentImageZoom * 100)}%`;
+    }
+  };
+
+  const closeAttachmentPreview = () => {
+    if (!previewModal) return;
+    previewModal.style.display = "none";
+    previewModal.setAttribute("aria-hidden", "true");
+    if (previewPdfFrame) previewPdfFrame.src = "about:blank";
+    if (previewImageEl) {
+      previewImageEl.src = "";
+      previewImageEl.style.transform = "scale(1)";
+    }
+    currentImageZoom = 1;
+    document.body.style.overflow = "";
+  };
+
+  const showPreviewItem = (item) => {
+    if (!previewModal || !item) return;
+
+    if (previewTitle) previewTitle.textContent = item.name || "Fichier";
+    if (previewSize) previewSize.textContent = item.size || "";
+    if (previewType) previewType.textContent = (item.mime && item.mime.includes("pdf")) ? "Document PDF" : (item.isImage ? "Image" : "Document");
+    if (previewOpenNewTabBtn) previewOpenNewTabBtn.href = item.url || "#";
+    if (previewDownloadBtn) previewDownloadBtn.href = item.downloadUrl || item.url || "#";
+    if (previewDocCardDownloadBtn) previewDocCardDownloadBtn.href = item.downloadUrl || item.url || "#";
+
+    currentImageZoom = 1;
+    updateImageZoom(1);
+
+    if (item.isImage) {
+      if (previewIcon) previewIcon.innerHTML = `<span class="material-symbols-outlined">image</span>`;
+      if (previewZoomControls) previewZoomControls.style.display = "inline-flex";
+      if (previewImageEl) {
+        previewImageEl.src = item.url;
+        previewImageEl.style.display = "block";
+      }
+      if (previewPdfFrame) previewPdfFrame.style.display = "none";
+      if (previewDocCard) previewDocCard.style.display = "none";
+
+      if (currentGallery.length > 1) {
+        if (previewNavPrev) previewNavPrev.style.display = "flex";
+        if (previewNavNext) previewNavNext.style.display = "flex";
+        if (previewCounter) {
+          previewCounter.textContent = `(${currentGalleryIndex + 1} / ${currentGallery.length})`;
+          previewCounter.style.display = "inline-block";
+        }
+      } else {
+        if (previewNavPrev) previewNavPrev.style.display = "none";
+        if (previewNavNext) previewNavNext.style.display = "none";
+        if (previewCounter) previewCounter.style.display = "none";
+      }
+    } else if (item.mime && item.mime.includes("pdf")) {
+      if (previewIcon) previewIcon.innerHTML = `<span class="material-symbols-outlined">picture_as_pdf</span>`;
+      if (previewZoomControls) previewZoomControls.style.display = "none";
+      if (previewImageEl) previewImageEl.style.display = "none";
+      if (previewDocCard) previewDocCard.style.display = "none";
+      if (previewPdfFrame) {
+        previewPdfFrame.src = `${item.url}#toolbar=1&navpanes=0`;
+        previewPdfFrame.style.display = "block";
+      }
+      if (previewNavPrev) previewNavPrev.style.display = "none";
+      if (previewNavNext) previewNavNext.style.display = "none";
+      if (previewCounter) previewCounter.style.display = "none";
+    } else {
+      if (previewIcon) previewIcon.innerHTML = `<span class="material-symbols-outlined">description</span>`;
+      if (previewZoomControls) previewZoomControls.style.display = "none";
+      if (previewImageEl) previewImageEl.style.display = "none";
+      if (previewPdfFrame) previewPdfFrame.style.display = "none";
+      if (previewDocCard) {
+        if (previewDocCardName) previewDocCardName.textContent = item.name || "Document";
+        if (previewDocCardSize) previewDocCardSize.textContent = item.size || "Fichier";
+        previewDocCard.style.display = "block";
+      }
+      if (previewNavPrev) previewNavPrev.style.display = "none";
+      if (previewNavNext) previewNavNext.style.display = "none";
+      if (previewCounter) previewCounter.style.display = "none";
+    }
+
+    previewModal.style.display = "flex";
+    previewModal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+  };
+
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-preview-trigger], .campus-image-lightbox-link");
+    if (!trigger) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const isImage = trigger.dataset.previewTrigger === "image" || trigger.classList.contains("campus-image-lightbox-link");
+    const group = trigger.dataset.galleryGroup;
+
+    if (isImage && group) {
+      const allGroupTriggers = Array.from(document.querySelectorAll(`[data-gallery-group="${group}"]`));
+      currentGallery = allGroupTriggers.map((el) => ({
+        id: el.dataset.previewId,
+        url: el.dataset.previewUrl || el.getAttribute("href"),
+        downloadUrl: el.dataset.previewDownload,
+        name: el.dataset.previewName || el.getAttribute("title") || "Image",
+        mime: el.dataset.previewMime || "image/jpeg",
+        size: el.dataset.previewSize || "",
+        isImage: true
+      }));
+      currentGalleryIndex = Math.max(0, allGroupTriggers.indexOf(trigger));
+      showPreviewItem(currentGallery[currentGalleryIndex]);
+    } else {
+      currentGallery = [{
+        id: trigger.dataset.previewId,
+        url: trigger.dataset.previewUrl || trigger.getAttribute("href"),
+        downloadUrl: trigger.dataset.previewDownload || trigger.getAttribute("href"),
+        name: trigger.dataset.previewName || trigger.querySelector(".campus-file-name")?.textContent || "Document",
+        mime: trigger.dataset.previewMime || "",
+        size: trigger.dataset.previewSize || "",
+        isImage: isImage
+      }];
+      currentGalleryIndex = 0;
+      showPreviewItem(currentGallery[0]);
+    }
+  });
+
+  previewZoomInBtn?.addEventListener("click", () => updateImageZoom(currentImageZoom + 0.25));
+  previewZoomOutBtn?.addEventListener("click", () => updateImageZoom(currentImageZoom - 0.25));
+  previewZoomResetBtn?.addEventListener("click", () => updateImageZoom(1));
+
+  previewNavPrev?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (currentGallery.length > 1) {
+      currentGalleryIndex = (currentGalleryIndex - 1 + currentGallery.length) % currentGallery.length;
+      showPreviewItem(currentGallery[currentGalleryIndex]);
+    }
+  });
+
+  previewNavNext?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (currentGallery.length > 1) {
+      currentGalleryIndex = (currentGalleryIndex + 1) % currentGallery.length;
+      showPreviewItem(currentGallery[currentGalleryIndex]);
+    }
+  });
+
+  closePreviewBtn?.addEventListener("click", closeAttachmentPreview);
+  previewModal?.addEventListener("click", (e) => {
+    if (e.target === previewModal) closeAttachmentPreview();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!previewModal || previewModal.style.display === "none") return;
+    if (e.key === "Escape") {
+      closeAttachmentPreview();
+    } else if (e.key === "ArrowLeft" && currentGallery.length > 1) {
+      currentGalleryIndex = (currentGalleryIndex - 1 + currentGallery.length) % currentGallery.length;
+      showPreviewItem(currentGallery[currentGalleryIndex]);
+    } else if (e.key === "ArrowRight" && currentGallery.length > 1) {
+      currentGalleryIndex = (currentGalleryIndex + 1) % currentGallery.length;
+      showPreviewItem(currentGallery[currentGalleryIndex]);
+    }
+  });
 
   // Ouverture automatique du panneau latéral si l'URL contient ?discussion=X ou ?publication=X
   const urlSearchParams = new URLSearchParams(window.location.search);

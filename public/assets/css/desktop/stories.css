@@ -1,10 +1,96 @@
 .story-rail {
-  margin: 20px 0;
-  padding: 18px 20px;
+  margin: 16px 0 20px;
+  padding: 16px 20px;
   border: 1px solid #e8edf2;
   border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(20, 42, 64, .06);
+  background: var(--campus-surface-card, #ffffff);
+  box-shadow: 0 4px 18px rgba(20, 42, 64, .06);
+  position: sticky;
+  top: 67px;
+  z-index: 35;
+  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Mode rétracté / compact lors du défilement */
+.story-rail.is-compact {
+  padding: 6px 14px;
+  margin: 6px 0 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  border-color: rgba(13, 148, 136, 0.25);
+}
+
+[data-theme="dark"] .story-rail {
+  background: var(--campus-surface-card, #1e293b);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .story-rail.is-compact {
+  background: rgba(22, 27, 34, 0.94);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.story-rail.is-compact .story-rail-heading p {
+  display: none;
+}
+
+.story-rail.is-compact .story-rail-heading h2 {
+  font-size: 0.9rem;
+}
+
+.story-rail.is-compact .story-create-button {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+}
+
+.story-rail.is-compact .story-rail-filters {
+  margin-top: 4px;
+  gap: 4px;
+}
+
+.story-rail.is-compact .story-rail-filter-btn {
+  padding: 2px 7px;
+  font-size: 0.7rem;
+}
+
+.story-rail.is-compact .story-rail-filter-btn .material-symbols-outlined {
+  font-size: 13px;
+}
+
+.story-rail.is-compact .story-bubbles {
+  margin-top: 6px;
+  gap: 12px;
+  padding: 2px 0 3px;
+}
+
+.story-rail.is-compact .story-bubble {
+  flex: 0 0 50px;
+  gap: 2px;
+}
+
+.story-rail.is-compact .story-avatar {
+  width: 42px;
+  height: 42px;
+  border-width: 2px;
+  font-size: 0.88rem;
+}
+
+.story-rail.is-compact .story-bubble-name {
+  font-size: 0.68rem;
+  max-width: 52px;
+}
+
+.story-rail.is-compact .story-origin-badge,
+.story-rail.is-compact .story-multi-badge {
+  transform: scale(0.78);
+}
+
+.story-rail.is-compact .story-bubble-filiere {
+  display: none;
 }
 
 .story-rail-heading,

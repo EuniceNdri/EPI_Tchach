@@ -856,7 +856,16 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                     <div class="campus-post-images-gallery <?= count($imageAttachments) === 1 ? 'is-single' : (count($imageAttachments) === 2 ? 'is-grid-2' : 'is-grid-multi') ?>">
                       <?php foreach ($imageAttachments as $idx => $imgAtt): ?>
                         <div class="campus-post-image-item">
-                          <a href="<?= $base ?>/attachment/view/<?= (int)$imgAtt['id'] ?>" target="_blank" rel="noopener" class="campus-image-lightbox-link" title="Agrandir <?= htmlspecialchars($imgAtt['nom_fichier']) ?>">
+                          <a href="<?= $base ?>/attachment/view/<?= (int)$imgAtt['id'] ?>" class="campus-image-lightbox-link" 
+                             data-preview-trigger="image"
+                             data-preview-id="<?= (int)$imgAtt['id'] ?>"
+                             data-preview-url="<?= $base ?>/attachment/view/<?= (int)$imgAtt['id'] ?>"
+                             data-preview-download="<?= $base ?>/attachment/download/<?= (int)$imgAtt['id'] ?>"
+                             data-preview-name="<?= htmlspecialchars($imgAtt['nom_fichier'], ENT_QUOTES, 'UTF-8') ?>"
+                             data-preview-mime="<?= htmlspecialchars($imgAtt['type_mime'] ?? 'image/jpeg', ENT_QUOTES, 'UTF-8') ?>"
+                             data-preview-size="<?= number_format(((int)$imgAtt['taille']) / 1048576, 2, ',', ' ') ?> Mo"
+                             data-gallery-group="post-<?= (int)$postId ?>"
+                             title="Agrandir <?= htmlspecialchars($imgAtt['nom_fichier']) ?>">
                             <img src="<?= $base ?>/attachment/view/<?= (int)$imgAtt['id'] ?>" alt="<?= htmlspecialchars($imgAtt['nom_fichier']) ?>" loading="lazy" />
                             <span class="campus-image-zoom-overlay">
                               <span class="material-symbols-outlined">zoom_in</span>
@@ -871,18 +880,31 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                   <?php if (!empty($fileAttachments)): ?>
                     <div class="campus-post-files-list">
                       <?php foreach ($fileAttachments as $attachment): ?>
-                        <div class="campus-file-pill-card">
+                        <div class="campus-file-pill-card" 
+                             data-preview-trigger="doc"
+                             data-preview-id="<?= (int)$attachment['id'] ?>"
+                             data-preview-url="<?= $base ?>/attachment/view/<?= (int)$attachment['id'] ?>"
+                             data-preview-download="<?= $base ?>/attachment/download/<?= (int)$attachment['id'] ?>"
+                             data-preview-name="<?= htmlspecialchars($attachment['nom_fichier'], ENT_QUOTES, 'UTF-8') ?>"
+                             data-preview-mime="<?= htmlspecialchars($attachment['type_mime'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                             data-preview-size="<?= number_format(((int)$attachment['taille']) / 1048576, 2, ',', ' ') ?> Mo"
+                             style="cursor:pointer;">
                           <div class="campus-file-icon-box">
-                            <span class="material-symbols-outlined">description</span>
+                            <span class="material-symbols-outlined"><?= str_contains((string)($attachment['type_mime'] ?? ''), 'pdf') ? 'picture_as_pdf' : 'description' ?></span>
                           </div>
                           <div class="campus-file-info">
                             <strong class="campus-file-name"><?= htmlspecialchars($attachment['nom_fichier']) ?></strong>
-                            <span class="campus-file-desc"><?= strtoupper(pathinfo((string)$attachment['nom_fichier'], PATHINFO_EXTENSION) ?: 'DOC') ?> • <?= number_format(((int)$attachment['taille']) / 1048576, 2, ',', ' ') ?> Mo</span>
+                            <span class="campus-file-desc"><?= strtoupper(pathinfo((string)$attachment['nom_fichier'], PATHINFO_EXTENSION) ?: 'DOC') ?> • <?= number_format(((int)$attachment['taille']) / 1048576, 2, ',', ' ') ?> Mo · <em>Cliquer pour prévisualiser</em></span>
                           </div>
-                          <a href="<?= $base ?>/attachment/download/<?= (int)$attachment['id'] ?>" class="campus-file-download-btn" title="Télécharger">
-                            <span class="material-symbols-outlined">download</span>
-                            <span>Télécharger</span>
-                          </a>
+                          <div class="campus-file-actions-row" style="display:flex; align-items:center; gap:6px;">
+                            <button type="button" class="campus-btn-outline" style="padding:4px 8px; font-size:0.75rem; border-radius:6px;" title="Aperçu rapide">
+                              <span class="material-symbols-outlined" style="font-size:16px;">visibility</span>
+                            </button>
+                            <a href="<?= $base ?>/attachment/download/<?= (int)$attachment['id'] ?>" class="campus-file-download-btn" title="Télécharger" onclick="event.stopPropagation();">
+                              <span class="material-symbols-outlined">download</span>
+                              <span>Télécharger</span>
+                            </a>
+                          </div>
                         </div>
                       <?php endforeach; ?>
                     </div>
@@ -1084,9 +1106,11 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                   <div class="campus-online-row">
                     <div class="campus-online-user-info">
                       <div class="campus-user-avatar-sm">
-                        <span class="campus-avatar-fallback"><?= htmlspecialchars(strtoupper(mb_substr($ou['prenom'] ?? 'M', 0, 1))) ?></span>
                         <?php if (!empty($ou['avatar_url'])): ?>
-                          <img class="campus-avatar-img" src="<?= url('public/' . ltrim((string)$ou['avatar_url'], '/')) ?>" alt="" />
+                          <img class="campus-avatar-img" src="<?= url('public/' . ltrim((string)$ou['avatar_url'], '/')) ?>" alt="" onerror="this.style.display='none'; const fb = this.parentElement.querySelector('.campus-avatar-fallback'); if(fb) fb.style.setProperty('display', 'flex', 'important');" />
+                          <span class="campus-avatar-fallback" style="display:none !important;"><?= htmlspecialchars(strtoupper(mb_substr($ou['prenom'] ?? 'M', 0, 1))) ?></span>
+                        <?php else: ?>
+                          <span class="campus-avatar-fallback"><?= htmlspecialchars(strtoupper(mb_substr($ou['prenom'] ?? 'M', 0, 1))) ?></span>
                         <?php endif; ?>
                         <span class="campus-online-dot"></span>
                       </div>
@@ -1275,6 +1299,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
   <?php include ROOT_PATH . '/resources/views/desktop/partials/report-modal.php'; ?>
   <?php include ROOT_PATH . '/resources/views/desktop/partials/create-zone-modal.php'; ?>
   <?php include ROOT_PATH . '/resources/views/desktop/partials/invite-zone-modal.php'; ?>
+  <?php include ROOT_PATH . '/resources/views/desktop/partials/attachment-preview-modal.php'; ?>
 
   <script src="<?= $asset ?>/js/desktop/stories.js?v=<?= time() ?>" defer></script>
   <script src="<?= $asset ?>/js/desktop/salon.js?v=<?= time() ?>"></script>
