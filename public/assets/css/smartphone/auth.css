@@ -1,4 +1,1063 @@
 @media (max-width: 880px) {
+  body.mobile-verify-reset-page {
+    --primary: #00685f;
+    --primary-light: #00685f;
+    --primary-glow: rgba(0, 104, 95, 0.18);
+    --accent: #c65a35;
+    --accent-light: #dc704b;
+    --background: #f7f9f8;
+    --foreground: #17233a;
+    --muted-foreground: #697789;
+    --border: #e4e9ed;
+    --input-bg: #f2f5f5;
+    --input-border: #e0e7e7;
+    --input-focus: #00685f;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  .mobile-verify-reset-page .auth-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    min-height: 60px;
+    padding: 0.7rem 1rem;
+    background: rgba(255, 255, 255, 0.94);
+    border-bottom-color: #e8eded;
+    backdrop-filter: blur(14px);
+  }
+
+  .mobile-verify-reset-page .brand-logo-img {
+    border-color: #00685f;
+  }
+
+  .mobile-verify-reset-page .brand-accent,
+  .mobile-verify-reset-page .back-link,
+  .mobile-verify-reset-page .auth-link {
+    color: #00685f;
+  }
+
+  .mobile-verify-reset-page .auth-main {
+    align-items: flex-start;
+    overflow: visible;
+    padding: 1.5rem 1rem 2rem;
+    background: var(--background);
+  }
+
+  .mobile-verify-reset-page .blob,
+  .mobile-verify-reset-page .auth-visual {
+    display: none;
+  }
+
+  .mobile-verify-reset-page .auth-layout {
+    display: block;
+    width: min(100%, 28rem);
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-verify-reset-page .auth-card {
+    width: 100%;
+    padding: 0.25rem 0 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-verify-reset-page .auth-card-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 0 1.25rem;
+    text-align: center;
+  }
+
+  .mobile-reset-code-emblem {
+    display: grid;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 0.85rem;
+    place-items: center;
+    border: 0.45rem solid #e8f3f1;
+    border-radius: 1.3rem;
+    background: #e5f0ef;
+    color: #00685f;
+  }
+
+  .mobile-reset-code-emblem svg {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .mobile-verify-reset-page .auth-badge {
+    margin: 0 0 0.55rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: #e5f0ef;
+    color: #00685f;
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+  }
+
+  .mobile-verify-reset-page .auth-card-header h1 {
+    max-width: 22rem;
+    font-size: clamp(1.45rem, 6.5vw, 1.8rem);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+
+  .mobile-verify-reset-page .auth-card-header p {
+    max-width: 21rem;
+    margin-top: 0.45rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+
+  .mobile-reset-code-email {
+    margin-top: 0.35rem;
+    color: #253448;
+    font-size: 0.86rem;
+    letter-spacing: 0.025em;
+  }
+
+  .mobile-verify-reset-page .alert {
+    margin-bottom: 0.9rem;
+  }
+
+  .mobile-reset-code-form {
+    gap: 1rem;
+    padding: 1.15rem;
+    border: 1px solid #e6ebeb;
+    border-radius: 1.1rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(23, 35, 58, 0.045);
+  }
+
+  .mobile-reset-code-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .mobile-reset-code-field > label {
+    color: #253448;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .mobile-reset-code-cells {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.45rem;
+    width: 100%;
+  }
+
+  .mobile-reset-code-cells > span {
+    display: grid;
+    min-width: 0;
+    height: 3.25rem;
+    place-items: center;
+    border: 1px solid #e0e7e7;
+    border-radius: 0.7rem;
+    background: #f7f9f8;
+    color: #17233a;
+    font-size: 1.3rem;
+    font-weight: 800;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+
+  .mobile-reset-code-cells > span.is-active,
+  .mobile-reset-code-cells.is-focused > span.is-active {
+    border-color: #70b9aa;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(0, 104, 95, 0.12);
+  }
+
+  .mobile-reset-code-cells > input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: text;
+  }
+
+  .mobile-reset-code-hint {
+    color: #697789;
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .mobile-verify-reset-page .mobile-reset-code-submit {
+    display: flex;
+    width: 100%;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    margin: 0;
+    border-radius: 0.8rem;
+    background: #00685f;
+    box-shadow: 0 5px 15px rgba(0, 104, 95, 0.2);
+    font-size: 0.92rem;
+  }
+
+  .mobile-reset-code-submit svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .mobile-reset-code-resend {
+    min-height: 2.5rem;
+    border: 0;
+    background: transparent;
+    color: #00685f;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .mobile-reset-code-help {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin-top: 1rem;
+    padding: 0.85rem;
+    border-radius: 0.9rem;
+    background: #eef3f2;
+    color: #596778;
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .mobile-reset-code-help svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex: 0 0 auto;
+    color: #00685f;
+  }
+
+  .mobile-verify-reset-page .auth-card-footer {
+    justify-content: center;
+    margin-top: 1rem;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .mobile-verify-reset-page .auth-link {
+    color: #00685f;
+  }
+
+  .mobile-verify-reset-page .auth-footer {
+    padding: 1rem 0.75rem calc(1rem + env(safe-area-inset-bottom));
+    border-top: 0;
+    background: transparent;
+    font-size: 0.68rem;
+  }
+
+  body.mobile-forgot-page {
+    --primary: #00685f;
+    --primary-light: #00685f;
+    --primary-glow: rgba(0, 104, 95, 0.18);
+    --accent: #c65a35;
+    --accent-light: #dc704b;
+    --background: #f7f9f8;
+    --foreground: #17233a;
+    --muted-foreground: #697789;
+    --border: #e4e9ed;
+    --input-bg: #f2f5f5;
+    --input-border: #e0e7e7;
+    --input-focus: #00685f;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  .mobile-forgot-page .auth-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    min-height: 60px;
+    padding: 0.7rem 1rem;
+    background: rgba(255, 255, 255, 0.94);
+    border-bottom-color: #e8eded;
+    backdrop-filter: blur(14px);
+  }
+
+  .mobile-forgot-page .brand-logo-img {
+    border-color: #00685f;
+  }
+
+  .mobile-forgot-page .brand-accent,
+  .mobile-forgot-page .back-link,
+  .mobile-forgot-page .auth-link {
+    color: #00685f;
+  }
+
+  .mobile-forgot-page .auth-main {
+    align-items: flex-start;
+    overflow: visible;
+    padding: 1.5rem 1rem 2rem;
+    background: var(--background);
+  }
+
+  .mobile-forgot-page .blob,
+  .mobile-forgot-page .auth-visual {
+    display: none;
+  }
+
+  .mobile-forgot-page .auth-layout {
+    display: block;
+    width: min(100%, 28rem);
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-forgot-page .auth-card {
+    width: 100%;
+    padding: 0.25rem 0 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-forgot-page .auth-card-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 0 1.35rem;
+    text-align: center;
+  }
+
+  .mobile-forgot-emblem {
+    display: grid;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-bottom: 0.85rem;
+    place-items: center;
+    border: 0.45rem solid #e8f3f1;
+    border-radius: 50%;
+    background: #e5f0ef;
+    color: #00685f;
+  }
+
+  .mobile-forgot-emblem svg {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .mobile-forgot-page .auth-badge {
+    margin: 0 0 0.55rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: #e5f0ef;
+    color: #00685f;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+  }
+
+  .mobile-forgot-page .auth-card-header h1 {
+    max-width: 22rem;
+    font-size: clamp(1.55rem, 7vw, 1.85rem);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+
+  .mobile-forgot-page .auth-card-header p {
+    max-width: 22rem;
+    margin-top: 0.45rem;
+    font-size: 0.86rem;
+    line-height: 1.5;
+  }
+
+  .mobile-forgot-page .alert {
+    margin-bottom: 1rem;
+  }
+
+  .mobile-forgot-page .auth-form {
+    gap: 1rem;
+    padding: 1.15rem;
+    border: 1px solid #e6ebeb;
+    border-radius: 1.1rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(23, 35, 58, 0.045);
+  }
+
+  .mobile-forgot-page .form-group {
+    gap: 0.4rem;
+  }
+
+  .mobile-forgot-page .form-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .mobile-forgot-page .form-input {
+    min-height: 3rem;
+    padding: 0.75rem 1rem 0.75rem 2.65rem;
+    border: 1px solid var(--input-border);
+    border-radius: 0.75rem;
+    background: #f2f5f5;
+    font-size: 16px;
+  }
+
+  .mobile-forgot-page .form-input:focus {
+    border-color: #70b9aa;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(0, 104, 95, 0.12);
+  }
+
+  .mobile-forgot-page .input-icon {
+    left: 0.85rem;
+  }
+
+  .mobile-forgot-helper {
+    color: #697789;
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .mobile-forgot-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.8rem;
+    border-radius: 0.8rem;
+    background: #eef3f2;
+    color: #596778;
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .mobile-forgot-notice svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex: 0 0 auto;
+    color: #00685f;
+  }
+
+  .mobile-forgot-page .btn-submit {
+    display: flex;
+    width: 100%;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    margin: 0.1rem 0 0;
+    border-radius: 0.8rem;
+    background: #00685f;
+    box-shadow: 0 5px 15px rgba(0, 104, 95, 0.2);
+    font-size: 0.92rem;
+  }
+
+  .mobile-forgot-page .btn-submit svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .mobile-forgot-page .btn-submit:hover {
+    background: #00574f;
+    box-shadow: 0 7px 18px rgba(0, 104, 95, 0.24);
+  }
+
+  .mobile-forgot-support {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding: 0.9rem;
+    border-radius: 1rem;
+    background: #eef3f2;
+  }
+
+  .mobile-forgot-support-icon {
+    display: grid;
+    width: 2.65rem;
+    height: 2.65rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 0.75rem;
+    background: #fff;
+    color: #00685f;
+  }
+
+  .mobile-forgot-support-icon svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .mobile-forgot-support > span:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .mobile-forgot-support strong {
+    color: #253448;
+    font-size: 0.78rem;
+  }
+
+  .mobile-forgot-support small {
+    color: #697789;
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  .mobile-forgot-page .auth-card-footer {
+    justify-content: center;
+    margin-top: 1.15rem;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .mobile-forgot-page .auth-footer {
+    padding: 1rem 0.75rem calc(1rem + env(safe-area-inset-bottom));
+    border-top: 0;
+    background: transparent;
+    font-size: 0.68rem;
+  }
+
+  body.mobile-login-page {
+    --primary: #00685f;
+    --primary-light: #00685f;
+    --primary-glow: rgba(0, 104, 95, 0.18);
+    --accent: #c65a35;
+    --accent-light: #dc704b;
+    --background: #f7f9f8;
+    --foreground: #17233a;
+    --muted-foreground: #697789;
+    --border: #e4e9ed;
+    --input-bg: #f2f5f5;
+    --input-border: #e0e7e7;
+    --input-focus: #00685f;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  .mobile-login-page .auth-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    min-height: 60px;
+    padding: 0.7rem 1rem;
+    background: rgba(255, 255, 255, 0.94);
+    border-bottom-color: #e8eded;
+    backdrop-filter: blur(14px);
+  }
+
+  .mobile-login-page .brand-logo-img {
+    border-color: #00685f;
+  }
+
+  .mobile-login-page .brand-accent,
+  .mobile-login-page .back-link {
+    color: #00685f;
+  }
+
+  .mobile-login-page .auth-main {
+    align-items: flex-start;
+    overflow: visible;
+    padding: 1.5rem 1rem 2rem;
+    background: var(--background);
+  }
+
+  .mobile-login-page .blob,
+  .mobile-login-page .auth-visual {
+    display: none;
+  }
+
+  .mobile-login-page .auth-layout {
+    display: block;
+    width: min(100%, 28rem);
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-login-page .auth-card {
+    width: 100%;
+    padding: 0.25rem 0 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-login-page .auth-card-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 0 1.35rem;
+    text-align: center;
+  }
+
+  .mobile-login-emblem {
+    position: relative;
+    display: grid;
+    width: 4.25rem;
+    height: 4.25rem;
+    margin-bottom: 0.8rem;
+    place-items: center;
+    border-radius: 1.2rem;
+    background: #e5f0ef;
+    color: #00685f;
+  }
+
+  .mobile-login-emblem > svg {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .mobile-login-emblem > span {
+    position: absolute;
+    right: -0.3rem;
+    bottom: -0.25rem;
+    display: grid;
+    width: 1.45rem;
+    height: 1.45rem;
+    place-items: center;
+    border: 2px solid #f7f9f8;
+    border-radius: 50%;
+    background: #f5b64b;
+    color: #49320b;
+  }
+
+  .mobile-login-emblem > span svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
+  .mobile-login-page .auth-badge {
+    margin: 0 0 0.55rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: #e5f0ef;
+    color: #00685f;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+  }
+
+  .mobile-login-page .auth-card-header h1 {
+    max-width: 22rem;
+    font-size: clamp(1.55rem, 7vw, 1.85rem);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+
+  .mobile-login-page .auth-card-header p {
+    max-width: 21rem;
+    margin-top: 0.45rem;
+    font-size: 0.86rem;
+    line-height: 1.5;
+  }
+
+  .mobile-login-page .alert {
+    margin-bottom: 1rem;
+  }
+
+  .mobile-login-page .auth-form {
+    gap: 1rem;
+    padding: 1.15rem;
+    border: 1px solid #e6ebeb;
+    border-radius: 1.1rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(23, 35, 58, 0.045);
+  }
+
+  .mobile-login-page .form-group {
+    gap: 0.4rem;
+  }
+
+  .mobile-login-page .form-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .mobile-login-page .form-input {
+    min-height: 3rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    border: 1px solid var(--input-border);
+    border-radius: 0.75rem;
+    background: #fff;
+    font-size: 16px;
+  }
+
+  .mobile-login-page .form-input:focus {
+    border-color: #70b9aa;
+    box-shadow: 0 0 0 3px rgba(0, 104, 95, 0.12);
+  }
+
+  .mobile-login-page .input-icon {
+    left: 0.85rem;
+  }
+
+  .mobile-login-page .form-input {
+    padding-left: 2.65rem;
+  }
+
+  .mobile-login-page .toggle-password {
+    right: 0.7rem;
+  }
+
+  .mobile-login-page .form-options {
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  .mobile-login-page .remember-me {
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .mobile-login-page .remember-me input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: #00685f;
+  }
+
+  .mobile-login-page .forgot-link,
+  .mobile-login-page .auth-link {
+    color: #00685f;
+  }
+
+  .mobile-login-page .btn-submit {
+    width: 100%;
+    min-height: 3rem;
+    margin-top: 0.1rem;
+    border-radius: 0.8rem;
+    background: #00685f;
+    box-shadow: 0 5px 15px rgba(0, 104, 95, 0.2);
+    font-size: 0.95rem;
+  }
+
+  .mobile-login-page .btn-submit:hover {
+    background: #00574f;
+    box-shadow: 0 7px 18px rgba(0, 104, 95, 0.24);
+  }
+
+  .mobile-login-community {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin-top: 1rem;
+    padding: 0.9rem;
+    border-radius: 1rem;
+    background: #eef3f2;
+  }
+
+  .mobile-login-community-icon {
+    display: grid;
+    width: 2.7rem;
+    height: 2.7rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 0.75rem;
+    background: #fff;
+    color: #00685f;
+  }
+
+  .mobile-login-community-icon svg {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  .mobile-login-community > span:last-child {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .mobile-login-community strong {
+    color: #253448;
+    font-size: 0.78rem;
+  }
+
+  .mobile-login-community small {
+    color: #697789;
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  .mobile-login-page .auth-card-footer {
+    justify-content: center;
+    margin-top: 1.15rem;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .mobile-login-page .auth-footer {
+    padding: 1rem 0.75rem calc(1rem + env(safe-area-inset-bottom));
+    border-top: 0;
+    background: transparent;
+    font-size: 0.68rem;
+  }
+
+  body.mobile-register-page {
+    --primary: #00685f;
+    --primary-light: #00685f;
+    --primary-glow: rgba(0, 104, 95, 0.18);
+    --accent: #c65a35;
+    --accent-light: #dc704b;
+    --background: #f7f9f8;
+    --foreground: #17233a;
+    --muted-foreground: #697789;
+    --border: #e4e9ed;
+    --input-bg: #f2f5f5;
+    --input-border: #e0e7e7;
+    --input-focus: #00685f;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  .mobile-register-page .auth-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    min-height: 60px;
+    padding: 0.7rem 1rem;
+    background: rgba(255, 255, 255, 0.94);
+    border-bottom-color: #e8eded;
+    backdrop-filter: blur(14px);
+  }
+
+  .mobile-register-page .brand-logo-img {
+    border-color: #00685f;
+  }
+
+  .mobile-register-page .brand-accent {
+    color: #00685f;
+  }
+
+  .mobile-register-page .back-link {
+    color: #00685f;
+  }
+
+  .mobile-register-page .auth-main {
+    align-items: flex-start;
+    overflow: visible;
+    padding: 1.4rem 1rem 2rem;
+    background: var(--background);
+  }
+
+  .mobile-register-page .blob,
+  .mobile-register-page .auth-visual {
+    display: none;
+  }
+
+  .mobile-register-page .auth-layout,
+  .mobile-register-page .auth-layout-wide {
+    display: block;
+    width: min(100%, 34rem);
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-register-page .auth-card,
+  .mobile-register-page .auth-card.auth-card-wide {
+    width: 100%;
+    padding: 0.35rem 0 1.2rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-register-page .auth-card-header {
+    margin: 0 0 1.1rem;
+    text-align: left;
+  }
+
+  .mobile-register-page .auth-badge {
+    margin-bottom: 0.55rem;
+    padding: 0;
+    background: transparent;
+    color: #00685f;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+  }
+
+  .mobile-register-page .auth-card-header h1 {
+    max-width: 22rem;
+    font-size: clamp(1.6rem, 7vw, 2rem);
+    line-height: 1.18;
+    letter-spacing: -0.035em;
+  }
+
+  .mobile-register-page .auth-card-header p {
+    max-width: 26rem;
+    margin-top: 0.5rem;
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+
+  .mobile-register-page .alert {
+    margin-bottom: 1rem;
+  }
+
+  .mobile-register-page .auth-form {
+    gap: 1rem;
+    padding: 1.1rem;
+    border: 1px solid #e6ebeb;
+    border-radius: 1.15rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(23, 35, 58, 0.045);
+  }
+
+  .mobile-register-page .register-step-panel {
+    display: flex !important;
+    gap: 0.85rem;
+    padding: 0 0 1rem;
+    border-bottom: 1px solid #edf0f0;
+  }
+
+  .mobile-register-page .register-step-panel[hidden] {
+    display: none !important;
+  }
+
+  .mobile-register-page .register-step-panel:last-of-type {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .mobile-register-page .register-section-title {
+    margin: 0;
+    color: #253448;
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+
+  .mobile-register-page .form-group {
+    gap: 0.35rem;
+  }
+
+  .mobile-register-page .form-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .mobile-register-page .form-input,
+  .mobile-register-page .form-select {
+    min-height: 2.9rem;
+    padding-top: 0.72rem;
+    padding-bottom: 0.72rem;
+    border: 1px solid var(--input-border);
+    border-radius: 0.75rem;
+    font-size: 16px;
+  }
+
+  .mobile-register-page .form-input:focus,
+  .mobile-register-page .form-select:focus {
+    border-color: #70b9aa;
+    box-shadow: 0 0 0 3px rgba(0, 104, 95, 0.12);
+  }
+
+  .mobile-register-page .input-icon {
+    left: 0.85rem;
+  }
+
+  .mobile-register-page .form-input:not(.profile-photo-input),
+  .mobile-register-page .form-select {
+    padding-left: 2.6rem;
+  }
+
+  .mobile-register-page .profile-photo-input {
+    min-height: 0;
+    padding: 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  .mobile-register-page .register-step-actions {
+    margin-top: 0;
+  }
+
+  .mobile-register-page .register-step-actions .btn-submit,
+  .mobile-register-page .btn-submit {
+    width: 100%;
+    min-height: 3rem;
+    margin: 0;
+    border-radius: 0.8rem;
+    background: #00685f;
+    box-shadow: 0 5px 15px rgba(0, 104, 95, 0.2);
+    font-size: 0.95rem;
+  }
+
+  .mobile-register-page .register-step-actions .btn-submit {
+    width: auto;
+    flex: 1;
+  }
+
+  .mobile-register-page .btn-submit:hover {
+    background: #00574f;
+    box-shadow: 0 7px 18px rgba(0, 104, 95, 0.24);
+  }
+
+  .mobile-register-page .remember-me {
+    align-items: flex-start;
+    gap: 0.65rem;
+    color: #596778;
+    font-size: 0.75rem;
+    line-height: 1.55;
+  }
+
+  .mobile-register-page .remember-me input {
+    flex: 0 0 auto;
+    width: 1.05rem;
+    height: 1.05rem;
+    margin-top: 0.15rem;
+    accent-color: #00685f;
+  }
+
+  .mobile-register-page .auth-card-footer {
+    margin-top: 1.1rem;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 0.8rem;
+  }
+
+  .mobile-register-page .auth-link {
+    color: #00685f;
+  }
+
+  .mobile-register-page .auth-footer {
+    padding: 1rem 0.75rem calc(1rem + env(safe-area-inset-bottom));
+    border-top: 0;
+    background: transparent;
+    font-size: 0.68rem;
+  }
+
   .auth-header {
     padding: 0.8rem 1rem;
   }
@@ -224,5 +1283,458 @@
 
   .form-options {
     flex-direction: column;
+  }
+}
+
+@media (max-width: 880px) {
+  body.mobile-reset-password-page {
+    --primary: #00685f;
+    --primary-light: #00685f;
+    --primary-glow: rgba(0, 104, 95, 0.18);
+    --accent: #c65a35;
+    --accent-light: #dc704b;
+    --background: #f7f9f8;
+    --foreground: #17233a;
+    --muted-foreground: #697789;
+    --border: #e4e9ed;
+    --input-bg: #f2f5f5;
+    --input-border: #e0e7e7;
+    --input-focus: #00685f;
+    min-height: 100vh;
+    background: var(--background);
+    color: var(--foreground);
+  }
+
+  .mobile-reset-password-page .auth-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    min-height: 60px;
+    padding: 0.7rem 1rem;
+    background: rgba(255, 255, 255, 0.94);
+    border-bottom-color: #e8eded;
+    backdrop-filter: blur(14px);
+  }
+
+  .mobile-reset-password-page .brand-logo-img {
+    border-color: #00685f;
+  }
+
+  .mobile-reset-password-page .brand-accent,
+  .mobile-reset-password-page .back-link,
+  .mobile-reset-password-page .auth-link {
+    color: #00685f;
+  }
+
+  .mobile-reset-password-page .auth-main {
+    align-items: flex-start;
+    overflow: visible;
+    padding: 1.25rem 1rem 1.5rem;
+    background: var(--background);
+  }
+
+  .mobile-reset-password-page .blob,
+  .mobile-reset-password-page .auth-visual {
+    display: none;
+  }
+
+  .mobile-reset-password-page .auth-layout {
+    display: block;
+    width: min(100%, 28rem);
+    min-height: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-reset-password-page .auth-card {
+    width: 100%;
+    padding: 0.25rem 0 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-reset-password-page .auth-card-header {
+    display: block;
+    margin: 0 0 1rem;
+    text-align: center;
+  }
+
+  .mobile-reset-password-hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    padding: 1.1rem 1rem 1.2rem;
+    border-radius: 1rem;
+    background: #edf2ff;
+    text-align: center;
+  }
+
+  .mobile-reset-password-hero::before,
+  .mobile-reset-password-hero::after {
+    position: absolute;
+    width: 8rem;
+    height: 8rem;
+    border-radius: 50%;
+    background: rgba(137, 245, 231, 0.22);
+    content: "";
+    filter: blur(1.5rem);
+    pointer-events: none;
+  }
+
+  .mobile-reset-password-hero::before {
+    top: -4rem;
+    right: -3rem;
+  }
+
+  .mobile-reset-password-hero::after {
+    bottom: -5rem;
+    left: -3rem;
+    background: rgba(255, 221, 184, 0.28);
+  }
+
+  .mobile-reset-password-step {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.9rem;
+    padding: 0.35rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(137, 245, 231, 0.38);
+    color: #005049;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+  }
+
+  .mobile-reset-password-step > span {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: #00685f;
+    box-shadow: 0 0 0 0.2rem rgba(0, 104, 95, 0.1);
+  }
+
+  .mobile-reset-password-emblem {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    width: 4rem;
+    height: 4rem;
+    margin-bottom: 0.8rem;
+    place-items: center;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 5px 16px rgba(23, 35, 58, 0.1);
+    color: #00685f;
+  }
+
+  .mobile-reset-password-emblem > svg {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .mobile-reset-password-emblem > span {
+    position: absolute;
+    right: -0.15rem;
+    bottom: -0.1rem;
+    display: grid;
+    width: 1.4rem;
+    height: 1.4rem;
+    place-items: center;
+    border: 2px solid #edf2ff;
+    border-radius: 50%;
+    background: #fea619;
+    color: #684000;
+  }
+
+  .mobile-reset-password-emblem > span svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  .mobile-reset-password-page .auth-card-header h1 {
+    position: relative;
+    z-index: 1;
+    max-width: 22rem;
+    margin: 0;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: clamp(1.2rem, 5.5vw, 1.45rem);
+    line-height: 1.25;
+    letter-spacing: -0.035em;
+  }
+
+  .mobile-reset-password-page .auth-card-header p {
+    position: relative;
+    z-index: 1;
+    max-width: 21rem;
+    margin: 0.45rem auto 0;
+    color: #3d4947;
+    font-size: 0.77rem;
+    line-height: 1.5;
+  }
+
+  .mobile-reset-password-page .alert {
+    margin-bottom: 0.85rem;
+  }
+
+  .mobile-reset-password-form {
+    gap: 0.9rem;
+    padding: 1rem;
+    border: 1px solid #e6ebeb;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(23, 35, 58, 0.045);
+  }
+
+  .mobile-reset-password-field {
+    gap: 0.4rem;
+  }
+
+  .mobile-reset-password-field .form-label {
+    display: flex;
+    min-height: 1.2rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: #17233a;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .mobile-reset-password-field .input-wrapper {
+    min-height: 3rem;
+  }
+
+  .mobile-reset-password-field .form-input {
+    min-height: 3rem;
+    padding: 0.7rem 2.8rem 0.7rem 2.65rem;
+    border: 1px solid #e0e7e7;
+    border-radius: 0.75rem;
+    background: #fff;
+    font-size: 16px;
+  }
+
+  .mobile-reset-password-field .form-input:focus {
+    border-color: #70b9aa;
+    background: #f7f9f8;
+    box-shadow: 0 0 0 3px rgba(0, 104, 95, 0.12);
+  }
+
+  .mobile-reset-password-field .input-icon {
+    left: 0.85rem;
+  }
+
+  .mobile-reset-password-field .toggle-password {
+    right: 0.55rem;
+  }
+
+  .mobile-password-strength {
+    color: #6d7a77;
+    font-size: 0.65rem;
+    font-weight: 600;
+  }
+
+  .mobile-password-strength[data-strength="weak"] {
+    color: #ba1a1a;
+  }
+
+  .mobile-password-strength[data-strength="medium"] {
+    color: #855300;
+  }
+
+  .mobile-password-strength[data-strength="good"],
+  .mobile-password-strength[data-strength="excellent"] {
+    color: #00685f;
+  }
+
+  .mobile-password-meter {
+    display: flex;
+    gap: 0.35rem;
+    padding: 0.2rem 0.25rem 0;
+  }
+
+  .mobile-password-meter > span {
+    height: 0.35rem;
+    flex: 1;
+    border-radius: 999px;
+    background: #d8e3fb;
+    transition: background-color 0.2s ease;
+  }
+
+  .mobile-password-meter > span.is-active[data-level="weak"] {
+    background: #ba1a1a;
+  }
+
+  .mobile-password-meter > span.is-active[data-level="medium"] {
+    background: #fea619;
+  }
+
+  .mobile-password-meter > span.is-active[data-level="good"] {
+    background: #6bd8cb;
+  }
+
+  .mobile-password-meter > span.is-active[data-level="excellent"] {
+    background: #00685f;
+  }
+
+  .mobile-password-match {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: 999px;
+    background: #e5f0ef;
+    color: #005049;
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+
+  .mobile-password-match[hidden] {
+    display: none;
+  }
+
+  .mobile-password-match svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
+  .mobile-password-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin-top: 0.05rem;
+    padding: 0.85rem;
+    border-radius: 0.85rem;
+    background: #f7f9fc;
+  }
+
+  .mobile-password-rules-title {
+    margin-bottom: 0.1rem;
+    color: #3d4947;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .mobile-password-rule {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #6d7a77;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    transition: color 0.2s ease;
+  }
+
+  .mobile-password-rule > span {
+    display: grid;
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 50%;
+    background: #e7eeff;
+    color: #6d7a77;
+    font-size: 0.8rem;
+  }
+
+  .mobile-password-rule.is-valid {
+    color: #00685f;
+  }
+
+  .mobile-password-rule.is-valid > span {
+    background: #00685f;
+    color: #fff;
+  }
+
+  .mobile-reset-password-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin-top: 0.2rem;
+  }
+
+  .mobile-reset-password-page .mobile-reset-password-submit {
+    display: flex;
+    width: 100%;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    margin: 0;
+    border-radius: 0.8rem;
+    background: #00685f;
+    box-shadow: 0 5px 15px rgba(0, 104, 95, 0.2);
+    font-size: 0.88rem;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .mobile-reset-password-submit svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .mobile-reset-password-submit:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+  }
+
+  .mobile-reset-password-cancel {
+    display: flex;
+    min-height: 2.8rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    border-radius: 0.75rem;
+    background: #edf2ff;
+    color: #17233a;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .mobile-reset-password-security {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    margin-top: 0.9rem;
+    padding: 0.65rem;
+    border-radius: 0.7rem;
+    background: rgba(231, 238, 255, 0.65);
+    color: #596778;
+    font-size: 0.68rem;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .mobile-reset-password-security svg {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+    color: #00685f;
+  }
+
+  .mobile-reset-password-page .auth-card-footer {
+    display: none;
+  }
+
+  .mobile-reset-password-page .auth-footer {
+    padding: 0.7rem 0.75rem calc(0.7rem + env(safe-area-inset-bottom));
+    border-top: 0;
+    background: transparent;
+    font-size: 0.65rem;
   }
 }

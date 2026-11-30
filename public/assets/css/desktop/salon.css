@@ -2927,6 +2927,60 @@ h1, h2, h3, h4, h5, h6, .font-headline {
   white-space: nowrap;
 }
 
+.epi-create-post-header .epi-composer-cancel {
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: var(--campus-radius-md);
+  background: transparent;
+  color: var(--campus-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.epi-create-post-header .epi-composer-cancel:hover {
+  background: var(--campus-primary-light);
+  color: var(--campus-primary);
+}
+
+.epi-composer-audience {
+  position: relative;
+}
+
+.epi-composer-audience select {
+  width: auto;
+  max-width: 260px;
+  padding: 0.2rem 1.5rem 0.2rem 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.76rem;
+}
+
+.epi-composer-audience select:focus {
+  box-shadow: none;
+}
+
+.epi-composer-code-trigger {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--campus-outline-light);
+  border-radius: var(--campus-radius-md);
+  background: var(--campus-surface);
+  color: var(--campus-text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.epi-composer-code-trigger:hover {
+  border-color: var(--campus-primary);
+  color: var(--campus-primary);
+}
+
 /* Pont invisible pour que la souris ne perde jamais le hover en se déplaçant vers les émojis */
 .epi-reaction-picker::after {
   content: "";

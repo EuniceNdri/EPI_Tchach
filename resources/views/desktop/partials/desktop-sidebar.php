@@ -17,7 +17,7 @@ $activeNav = $activeNav ?? 'salon';
 
 $userPrenom = (string)($_SESSION['user_prenom'] ?? 'Étudiant');
 $userNom = (string)($_SESSION['user_nom'] ?? '');
-$userRole = strtolower((string)($_SESSION['user_role'] ?? 'etudiant'));
+$sidebarUserRole = strtolower((string)($_SESSION['user_role'] ?? 'etudiant'));
 $userFiliere = (string)($_SESSION['filiere'] ?? 'Campus EPI');
 $userAnnee = (int)($_SESSION['annee'] ?? 1);
 $sessionAvatarUrl = !empty($_SESSION['user_avatar']) ? url('public/' . ltrim((string)$_SESSION['user_avatar'], '/')) : '';
@@ -59,7 +59,7 @@ if (!isset($unreadCount)) {
     }
 }
 
-$isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general', 'delegue_de_classe']);
+$isAdmin = in_array($sidebarUserRole, ['administrateur', 'moderateur', 'delegue_general', 'delegue_de_classe']);
 ?>
 <!-- SIDEBAR UNIFIÉE DESKTOP (Inspirée Design Soft Card / Image 2) -->
 <aside class="campus-unified-sidebar" id="campusUnifiedSidebar" aria-label="Navigation latérale principale">
@@ -113,6 +113,12 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
         <span class="material-symbols-outlined sidebar-nav-icon">hub</span>
         <span class="sidebar-nav-label">Zones</span>
       </a>
+      <?php if (!empty($hasManageableZones)): ?>
+        <a href="<?= htmlspecialchars((string)($managedZoneUrl ?? ($base . '/zones/manage')), ENT_QUOTES, 'UTF-8') ?>" class="sidebar-nav-item" title="Gérer cette zone">
+          <span class="material-symbols-outlined sidebar-nav-icon">settings</span>
+          <span class="sidebar-nav-label">Gérer cette zone</span>
+        </a>
+      <?php endif; ?>
 
       <!-- 3. Binômage & Mentorat -->
       <a href="<?= htmlspecialchars($base) ?>/binomes" class="sidebar-nav-item <?= $activeNav === 'binomes' ? 'is-active' : '' ?>" title="Binômage & Mentorat">
@@ -208,15 +214,15 @@ $isAdmin = in_array($userRole, ['administrateur', 'moderateur', 'delegue_general
       </a>
 
       <!-- Espace Modération / Admin -->
-      <?php if ($userRole === 'administrateur'): ?>
+      <?php if ($sidebarUserRole === 'administrateur'): ?>
         <a href="<?= htmlspecialchars($base) ?>/admin" class="sidebar-dock-btn is-admin <?= $activeNav === 'admin' ? 'is-active' : '' ?>" title="Panneau d'administration">
           <span class="material-symbols-outlined">admin_panel_settings</span>
         </a>
-      <?php elseif ($userRole === 'delegue_general'): ?>
+      <?php elseif ($sidebarUserRole === 'delegue_general'): ?>
         <a href="<?= htmlspecialchars($base) ?>/dashboard/delegue" class="sidebar-dock-btn is-admin" title="Espace Délégué Général">
           <span class="material-symbols-outlined">badge</span>
         </a>
-      <?php elseif ($userRole === 'delegue_de_classe'): ?>
+      <?php elseif ($sidebarUserRole === 'delegue_de_classe'): ?>
         <a href="<?= htmlspecialchars($base) ?>/dashboard/chef-classe" class="sidebar-dock-btn is-admin" title="Espace Délégué de Classe">
           <span class="material-symbols-outlined">school</span>
         </a>

@@ -20,6 +20,10 @@ body.mobile-app {
   color: var(--community-text, #0f172a);
 }
 
+body.mobile-app.mobile-without-bottom-nav {
+  padding-bottom: calc(20px + var(--safe-bottom));
+}
+
 /* ==============================================================
  * 1. TOPBAR MOBILE
  * ============================================================== */
@@ -46,6 +50,21 @@ body.mobile-app {
   align-items: center;
   gap: 0.6rem;
   text-decoration: none;
+}
+
+.mobile-brand-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mobile-brand-trigger:focus-visible {
+  outline: 2px solid #00685f;
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
 .mobile-brand-logo {
@@ -281,6 +300,10 @@ body.mobile-app {
   z-index: 9999;
   display: flex;
   animation: mobileFadeIn 0.2s ease-out;
+}
+
+.mobile-drawer-backdrop[hidden] {
+  display: none;
 }
 
 .mobile-drawer-panel {

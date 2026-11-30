@@ -45,10 +45,14 @@ $unreadMessagesCount = max(0, (int)($unreadMessagesCount ?? 0));
 if (!isset($_SESSION) || !is_array($_SESSION)) {
   $_SESSION = [];
 }
+$isOwnProfile = isset($isOwnProfile)
+  ? (bool)$isOwnProfile
+  : (isset($_SESSION['user_id'], $user['id']) && (int)$_SESSION['user_id'] === (int)$user['id']);
+
 $sessionNom = $user['nom'] ?? '';
 $sessionPrenom = $user['prenom'] ?? '';
 $sessionFullName = trim($sessionPrenom . ' ' . $sessionNom);
-$sessionEmail = $user['email'] ?? '';
+$sessionEmail = $isOwnProfile ? ($user['email'] ?? '') : '';
 $sessionRole = $user['role'] ?? 'etudiant';
 $sessionBio = $user['biographie'] ?? '';
 $sessionFiliere = $user['filiere'] ?? '';
@@ -70,10 +74,6 @@ $loggedInHandle = strtolower(preg_replace(
   (($loggedInUser['prenom'] ?? $_SESSION['user_prenom'] ?? '') ? ($loggedInUser['prenom'] ?? $_SESSION['user_prenom']) . '.' : '')
     . ($loggedInUser['nom'] ?? $_SESSION['user_nom'] ?? '')
 ));
-
-$isOwnProfile = isset($isOwnProfile)
-  ? (bool)$isOwnProfile
-  : (isset($_SESSION['user_id'], $user['id']) && (int)$_SESSION['user_id'] === (int)$user['id']);
 
 $roleLabels = [
   'etudiant' => 'Étudiant',
@@ -113,6 +113,7 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
   <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/community-shell.css" />
   <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/salon.css?v=<?= (int)filemtime(ROOT_PATH . '/public/assets/css/desktop/salon.css') ?>" />
   <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/profile.css?v=<?= (int)filemtime(ROOT_PATH . '/public/assets/css/desktop/profile.css') ?>" />
@@ -248,15 +249,11 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
               <circle cx="850" cy="80" r="140" fill="#fea619" opacity="0.35"></circle>
               <circle cx="200" cy="220" r="90" fill="#6bd8cb" opacity="0.45"></circle>
             </svg>
-            <div class="campus-banner-badge">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-              <span>Campus Yamoussoukro • EPI</span>
-            </div>
           </div>
 
           <div class="campus-profile-shelf">
             <div class="campus-profile-identity">
-              <!-- Avatar avec bague et micro-dot actif -->
+              <!-- Avatar du profil -->
               <div class="campus-profile-avatar-wrap">
                 <div class="campus-profile-avatar-box">
                   <?php if (!empty($user['avatar_url'])): ?>
@@ -266,34 +263,26 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
                     <span class="profile-dynamic-initials"><?= htmlspecialchars($initials) ?></span>
                   <?php endif; ?>
                 </div>
-                <span class="campus-status-dot-active" title="Membre actif sur le campus"></span>
               </div>
 
               <!-- Informations textuelles & Badges -->
               <div class="campus-profile-info">
                 <div class="campus-profile-name-row" style="display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                   <h1 class="campus-profile-name profile-dynamic-name"><?= htmlspecialchars($sessionFullName) ?></h1>
-                  <span class="campus-verified-icon" title="Profil vérifié par l'école">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-                  </span>
                   <?= renderUserBadges(getUserBadges($user ?? []), 10, 'profile-header-badges') ?>
                 </div>
 
                 <div class="campus-profile-meta-row">
                   <span class="campus-profile-handle">@<?= htmlspecialchars($userHandle) ?></span>
                   <span>•</span>
-                  <span class="profile-dynamic-filiere"><?= htmlspecialchars($sessionFiliere ?: 'Filière non spécifiée') ?></span>
-                  <?php if ($sessionAnnee > 0): ?>
+                  <span class="profile-dynamic-filiere" data-empty-label="Filière non spécifiée"><?= htmlspecialchars($sessionFiliere ?: 'Filière non spécifiée') ?></span>
+                  <span class="profile-dynamic-annee-group" <?= $sessionAnnee > 0 ? '' : 'hidden' ?>>
                     <span>•</span>
                     <span class="profile-dynamic-annee" style="color:#0d9488; font-weight:700;"><?= $sessionAnnee === 1 ? '1ère année' : $sessionAnnee . 'ème année' ?></span>
-                  <?php endif; ?>
-                  <?php if (!empty($sessionAnneeScolaireLibelle)): ?>
+                  </span>
+                  <span class="profile-dynamic-promo-group" <?= !empty($sessionAnneeScolaireLibelle) ? '' : 'hidden' ?>>
                     <span>•</span>
                     <span class="profile-dynamic-promo" style="color:#6366f1; font-weight:700;">Promo <?= htmlspecialchars($sessionAnneeScolaireLibelle) ?></span>
-                  <?php endif; ?>
-                  <span class="campus-cas-pill">
-                    <span class="campus-cas-dot"></span>
-                    <span>CAS Vérifié</span>
                   </span>
                 </div>
               </div>
@@ -504,21 +493,19 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
 
               <div class="campus-info-list">
                 <div class="campus-info-item">
-                  <span class="campus-info-label">Établissement</span>
-                  <span class="campus-info-val">INP-HB Yamoussoukro — EPI</span>
-                </div>
-                <div class="campus-info-item">
                   <span class="campus-info-label">Filière d'Excellence</span>
-                  <span class="campus-info-val profile-dynamic-filiere"><?= htmlspecialchars($sessionFiliere ?: 'Filière non renseignée') ?></span>
+                  <span class="campus-info-val profile-dynamic-filiere" data-empty-label="Filière non renseignée"><?= htmlspecialchars($sessionFiliere ?: 'Filière non renseignée') ?></span>
                 </div>
                 <div class="campus-info-item">
                   <span class="campus-info-label">Statut & Rôle</span>
                   <span class="campus-info-val"><?= htmlspecialchars($roleLabels[$sessionRole] ?? ucfirst($sessionRole)) ?></span>
                 </div>
-                <div class="campus-info-item">
-                  <span class="campus-info-label">E-mail Académique</span>
-                  <span class="campus-info-val"><?= htmlspecialchars($sessionEmail) ?></span>
-                </div>
+                <?php if ($isOwnProfile): ?>
+                  <div class="campus-info-item">
+                    <span class="campus-info-label">Adresse e-mail</span>
+                    <span class="campus-info-val"><?= htmlspecialchars($sessionEmail) ?></span>
+                  </div>
+                <?php endif; ?>
               </div>
 
               <!-- Biographie -->
@@ -540,12 +527,12 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
             <div class="campus-sidebar-card">
               <h2 class="campus-sidebar-title">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                <span>Matières & Spécialités</span>
+                <span>Compétences & matières maîtrisées</span>
               </h2>
-              <div class="campus-chips-wrap">
+              <div class="campus-chips-wrap" data-profile-modules data-empty-label="<?= htmlspecialchars($isOwnProfile ? 'Aucune compétence renseignée. Cliquez sur « Modifier mon profil » pour en ajouter.' : 'Aucune compétence renseignée pour ce profil.', ENT_QUOTES, 'UTF-8') ?>" aria-live="polite">
                 <?php if (empty($moduleList)): ?>
                   <span style="font-size:0.8rem; color:var(--profile-text-muted); font-style:italic;">
-                    <?= $isOwnProfile ? 'Aucune matière spécifiée. Cliquez sur "Modifier mon profil" pour en ajouter.' : 'Aucune matière spécifiée pour ce profil.' ?>
+                    <?= $isOwnProfile ? 'Aucune compétence renseignée. Cliquez sur « Modifier mon profil » pour en ajouter.' : 'Aucune compétence renseignée pour ce profil.' ?>
                   </span>
                 <?php else: ?>
                   <?php foreach ($moduleList as $mod): ?>
@@ -866,24 +853,23 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
               <div class="campus-sidebar-card">
                 <h3 class="campus-sidebar-title">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                  <span>Charte & Engagement d'Intégrité Polytech</span>
+                  <span>Activité sur EPI Tchach</span>
                 </h3>
                 <p style="font-size:0.875rem; color:var(--profile-text-muted); line-height:1.6; margin:0;">
-                  Ce compte est rattaché au Système Centralisé d'Authentification (CAS) de l'Institut National Polytechnique Félix Houphouët-Boigny. 
-                  Toutes les contributions partagées sont régies par le code d'honneur académique.
+                  Voici les contributions enregistrées pour <?= htmlspecialchars($sessionFullName) ?> sur la plateforme.
                 </p>
                 <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.5rem; font-size:0.825rem; color:var(--profile-text);">
                   <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <span style="color:#10b981; font-weight:800;">✓</span>
-                    <span>Profil académique vérifié par la scolarité.</span>
+                    <span style="color:var(--profile-primary); font-weight:800;"><?= (int)$profileStats['posts'] ?></span>
+                    <span>publication(s)</span>
                   </div>
                   <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <span style="color:#10b981; font-weight:800;">✓</span>
-                    <span>Accès certifié aux ressources pédagogiques partagées.</span>
+                    <span style="color:var(--profile-primary); font-weight:800;"><?= (int)$profileStats['comments'] ?></span>
+                    <span>réponse(s) et contribution(s)</span>
                   </div>
                   <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <span style="color:#10b981; font-weight:800;">✓</span>
-                    <span>Respect de l'entraide solidaire et bienveillante.</span>
+                    <span style="color:var(--profile-primary); font-weight:800;"><?= (int)$profileStats['documents'] ?></span>
+                    <span>ressource(s) partagée(s)</span>
                   </div>
                 </div>
               </div>
@@ -974,8 +960,8 @@ $moduleList = array_filter(array_map('trim', explode(',', (string)$sessionModule
               </select>
             </div>
             <div class="form-group-profile">
-              <label for="editModules">Matières clés</label>
-              <input type="text" id="editModules" name="modules_enseignes" class="form-control" value="<?= htmlspecialchars($sessionModules) ?>" placeholder="Ex: Algorithmique, BDD..." />
+              <label for="editModules">Compétences et matières maîtrisées</label>
+              <input type="text" id="editModules" name="modules_enseignes" class="form-control" value="<?= htmlspecialchars($sessionModules) ?>" placeholder="Ex. Algorithmique, bases de données, réseaux" />
             </div>
           </div>
 

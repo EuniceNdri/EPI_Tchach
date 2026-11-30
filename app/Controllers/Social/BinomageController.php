@@ -30,11 +30,22 @@ class BinomageController
 
         $userRole = $this->binomage->getUserBinomageRole($userId);
         $mentors = $this->binomage->getAvailableMentors($userId);
-        $filiereMentors = $this->binomage->getFiliereMentors($userId);
         $incoming = $this->binomage->getIncomingRequests($userId);
         $outgoing = $this->binomage->getOutgoingRequests($userId);
         $mentees = $this->binomage->getMentees($userId);
         $mentor = $this->binomage->getMentor($userId);
+        $isFirstYear = ($userRole['type'] ?? '') === 'mentore';
+        $isEligible = in_array($userRole['type'] ?? '', ['mentor', 'mentore'], true);
+        $candidates = $mentors;
+        $pendingRequests = $incoming;
+        $outgoingRequests = $outgoing;
+        $availableTabs = $isFirstYear
+            ? ['mentor', 'candidats', 'demandes']
+            : ['mentores', 'demandes'];
+        $activeTab = (string)($_GET['tab'] ?? ($isFirstYear ? 'mentor' : 'mentores'));
+        if (!in_array($activeTab, $availableTabs, true)) {
+            $activeTab = $isFirstYear ? 'mentor' : 'mentores';
+        }
         $csrfToken = $_SESSION['binomage_csrf'];
 
         $flashSuccess = (string)($_SESSION['flash_success'] ?? '');

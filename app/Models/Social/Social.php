@@ -392,7 +392,7 @@ class Social
     {
         try {
             $statement = $this->pdo->prepare(
-                "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url, f.nom AS filiere,
+                "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url, u.modules_enseignes, f.nom AS filiere,
                         c.id AS conversation_id,
                         (SELECT mp.contenu FROM messages_prives mp WHERE mp.conversation_id = c.id ORDER BY mp.date_creation DESC, mp.id DESC LIMIT 1) AS last_message,
                         (SELECT mp.date_creation FROM messages_prives mp WHERE mp.conversation_id = c.id ORDER BY mp.date_creation DESC, mp.id DESC LIMIT 1) AS last_message_date,

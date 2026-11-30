@@ -86,7 +86,7 @@ class SocialController
             } elseif ($this->social->canChat($userId, (int)$selectedId)) {
                 // Binôme ou ami autorisé n'ayant pas encore d'échange
                 $stmt = $this->pdo->prepare(
-                    "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url, f.nom AS filiere
+                    "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url, u.modules_enseignes, f.nom AS filiere
                      FROM utilisateurs u
                      LEFT JOIN filieres f ON f.id = u.filiere_id
                      WHERE u.id = ? AND u.est_actif = 1 LIMIT 1"
@@ -101,6 +101,7 @@ class SocialController
                         'nom' => (string)$otherUser['nom'],
                         'role' => (string)$otherUser['role'],
                         'avatar_url' => $otherUser['avatar_url'],
+                        'modules_enseignes' => (string)($otherUser['modules_enseignes'] ?? ''),
                         'filiere' => (string)($otherUser['filiere'] ?? ''),
                         'conversation_id' => $convId,
                         'unread_count' => 0,

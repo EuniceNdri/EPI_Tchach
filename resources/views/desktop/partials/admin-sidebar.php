@@ -42,6 +42,10 @@ $dashboardUrl = $showAdminLinks ? $base . '/admin' : $base . '/dashboard';
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       <span>Filières & Salons</span>
     </a>
+    <a href="<?= $base ?>/admin/zones" class="sidebar-link <?= $currentPage === 'zones' ? 'active' : '' ?>">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg>
+      <span>Toutes les zones</span>
+    </a>
     <a href="<?= $base ?>/admin/message-groups" class="sidebar-link <?= $currentPage === 'message-groups' ? 'active' : '' ?>">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Groupes de messagerie</span>

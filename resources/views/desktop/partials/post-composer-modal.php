@@ -26,8 +26,9 @@ $composerInitial = mb_substr((string)($_SESSION['user_prenom'] ?? 'M'), 0, 1, 'U
 <div id="epiPostModal" class="epi-modal-backdrop" hidden aria-hidden="true" style="display:none;">
   <div class="epi-modal-container epi-create-post-dialog" role="dialog" aria-modal="true" aria-labelledby="modalComposerHeading">
     <div class="epi-modal-header epi-create-post-header">
+      <button type="button" class="epi-composer-cancel" id="closeCreatePostModal" aria-label="Annuler la création">Annuler</button>
       <h2 id="modalComposerHeading">Créer une publication</h2>
-      <button type="button" class="epi-modal-close" id="closeCreatePostModal" aria-label="Fermer la boîte de dialogue">&times;</button>
+      <button type="submit" class="epi-btn-submit epi-composer-publish" id="submitPostBtn" form="salonPostForm" disabled>Publier</button>
     </div>
 
     <form id="salonPostForm" action="<?= $base ?>/publication/create" method="post" enctype="multipart/form-data" class="epi-modal-form epi-create-post-form">
@@ -50,9 +51,18 @@ $composerInitial = mb_substr((string)($_SESSION['user_prenom'] ?? 'M'), 0, 1, 'U
         </span>
         <div class="epi-composer-author-info">
           <strong><?= htmlspecialchars($composerName !== '' ? $composerName : 'Membre', ENT_QUOTES, 'UTF-8') ?></strong>
-          <label class="epi-composer-audience" for="modalCategorySelect" title="La publication sera visible par tous">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            <span>Fil public · visible par tous</span>
+          <label class="epi-composer-audience" for="modalCategorySelect" title="Choisir le salon de publication">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg>
+            <span id="composerScopeName"><?= htmlspecialchars((string)($postCategories[0]['zone_name'] ?? 'Choisir un salon'), ENT_QUOTES, 'UTF-8') ?></span>
+            <span class="material-symbols-outlined epi-composer-scope-chevron" aria-hidden="true">expand_more</span>
+            <select id="modalCategorySelect" name="categorie_id" required aria-label="Salon et catégorie de la publication">
+              <?php foreach ($postCategories as $postCategory): ?>
+                <option value="<?= (int)$postCategory['id'] ?>" data-zone-id="<?= (int)$postCategory['zone_id'] ?>" data-zone-name="<?= htmlspecialchars($postCategory['zone_name'], ENT_QUOTES, 'UTF-8') ?>"
+                  <?= (int)$postCategory['id'] === $defaultPostCategoryId ? 'selected' : '' ?>>
+                  <?= htmlspecialchars($postCategory['zone_name'] . ' · ' . $postCategory['name'], ENT_QUOTES, 'UTF-8') ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
           </label>
         </div>
       </div>
@@ -62,6 +72,10 @@ $composerInitial = mb_substr((string)($_SESSION['user_prenom'] ?? 'M'), 0, 1, 'U
         <input class="epi-composer-title" id="salonPostTitle" name="titre" type="text" maxlength="255" required placeholder="Titre de votre publication">
         <label class="sr-only" id="salonContentLabel" for="salonPostContent">Votre message</label>
         <textarea class="epi-composer-content" id="salonPostContent" name="contenu" rows="5" required placeholder="Quoi de neuf<?= $composerName !== '' ? ', ' . htmlspecialchars(explode(' ', $composerName)[0], ENT_QUOTES, 'UTF-8') : '' ?> ?"></textarea>
+        <button type="button" class="epi-composer-code-trigger" data-insert-code-snippet>
+          <span class="material-symbols-outlined" aria-hidden="true">code</span>
+          <span>Ajouter un bloc de code</span>
+        </button>
       </div>
 
       <div class="epi-composer-metadata">
@@ -109,22 +123,18 @@ $composerInitial = mb_substr((string)($_SESSION['user_prenom'] ?? 'M'), 0, 1, 'U
       <div class="epi-composer-tools">
         <strong>Ajouter à votre publication</strong>
         <div class="epi-composer-tool-actions">
-          <label class="epi-composer-tool" for="salonPostAttachments" title="Ajouter des photos ou des fichiers">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-            <span>Photo ou fichier</span>
-          </label>
-          <label class="epi-composer-tool epi-composer-category" for="modalCategorySelect" title="Choisir une catégorie">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41 11 3.83V3H4v7h.83l9.58 9.59a2 2 0 0 0 2.83 0l3.35-3.35a2 2 0 0 0 0-2.83Z"/><circle cx="7.5" cy="6.5" r=".5"/></svg>
-            <span>Catégorie</span>
-            <select id="modalCategorySelect" name="categorie_id" required aria-label="Catégorie de la publication">
-              <?php foreach ($postCategories as $postCategory): ?>
-                <option value="<?= (int)$postCategory['id'] ?>" data-zone-id="<?= (int)$postCategory['zone_id'] ?>"
-                  <?= (int)$postCategory['id'] === $defaultPostCategoryId ? 'selected' : '' ?>>
-                  <?= htmlspecialchars($postCategory['name'], ENT_QUOTES, 'UTF-8') ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </label>
+          <button type="button" class="epi-composer-tool" data-composer-attachment="document" title="Ajouter un document">
+            <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+            <span>Document</span>
+          </button>
+          <button type="button" class="epi-composer-tool" data-composer-attachment="image" title="Ajouter une image">
+            <span class="material-symbols-outlined" aria-hidden="true">add_photo_alternate</span>
+            <span>Image</span>
+          </button>
+          <button type="button" class="epi-composer-tool" data-open-poll-composer title="Créer un sondage">
+            <span class="material-symbols-outlined" aria-hidden="true">poll</span>
+            <span>Sondage</span>
+          </button>
         </div>
         <input id="salonPostAttachments" class="salon-attachment-input sr-only" type="file" name="pieces_jointes[]" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.png,.jpg,.jpeg,.gif">
       </div>
@@ -133,8 +143,7 @@ $composerInitial = mb_substr((string)($_SESSION['user_prenom'] ?? 'M'), 0, 1, 'U
       <p id="salonPostFeedback" class="salon-composer-feedback epi-composer-feedback" role="status" aria-live="polite"></p>
 
       <div class="epi-modal-footer epi-composer-footer">
-        <button type="button" class="epi-btn-cancel" id="cancelPostBtn">Annuler</button>
-        <button type="submit" class="epi-btn-submit" id="submitPostBtn" disabled>Publier</button>
+        <button type="button" class="epi-btn-cancel" id="cancelPostBtn">Continuer à modifier</button>
       </div>
     </form>
   </div>

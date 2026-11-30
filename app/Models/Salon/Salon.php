@@ -2,6 +2,7 @@
 
 require_once dirname(__DIR__, 3) . '/config/database.php';
 require_once __DIR__ . '/../Moderation/RoleAccess.php';
+require_once __DIR__ . '/../Publications/Attachment.php';
 
 class Salon {
     private ?PDO $pdo;
@@ -56,7 +57,34 @@ class Salon {
         return $zones;
     }
 
-    public function getAccessibleZones(int $userId, string $role): array {
+    public function getAdminZoneOverview(): array {
+        if (!$this->pdo) {
+            return [];
+        }
+
+        $statement = $this->pdo->query(
+            "SELECT zone.id, zone.nom, zone.type_zone, zone.visibilite, zone.description,
+                    zone.est_active, zone.est_generale, zone.createur_id, zone.date_creation,
+                    creator.prenom AS creator_prenom, creator.nom AS creator_nom,
+                    (SELECT COUNT(*) FROM appartenance_zones member WHERE member.zone_id = zone.id) AS members_count,
+                    (SELECT COUNT(*) FROM categories category WHERE category.zone_id = zone.id AND category.est_active = 1) AS categories_count,
+                    (SELECT COUNT(*) FROM signalements report
+                     LEFT JOIN publications report_publication
+                       ON report.type_cible = 'publication' AND report_publication.id = report.cible_id
+                     LEFT JOIN commentaires report_comment
+                       ON report.type_cible = 'commentaire' AND report_comment.id = report.cible_id
+                     LEFT JOIN publications comment_publication
+                       ON comment_publication.id = report_comment.publication_id
+                     WHERE report.statut = 'en_attente'
+                       AND COALESCE(report.zone_id, report_publication.zone_id, comment_publication.zone_id) = zone.id) AS pending_reports
+             FROM zones zone
+             LEFT JOIN utilisateurs creator ON creator.id = zone.createur_id
+             ORDER BY zone.est_active DESC, zone.type_zone, zone.nom"
+        );
+        return $statement ? $statement->fetchAll(PDO::FETCH_ASSOC) : [];
+    }
+
+    public function getAccessibleZones(int $userId, string $role, int $sharedZoneId = 0): array {
         if (!$this->pdo || $userId <= 0) {
             return [];
         }
@@ -65,23 +93,31 @@ class Salon {
         $statement = $this->pdo->prepare("
             SELECT z.id, z.nom, z.type_zone, z.visibilite, z.description, z.createur_id, z.est_generale,
                    az.role_dans_zone,
+                   CASE WHEN zone_admin.utilisateur_id IS NOT NULL OR z.createur_id = :role_owner THEN 'admin_zone'
+                        ELSE az.role_dans_zone END AS zone_display_role,
                    CASE WHEN az.utilisateur_id IS NOT NULL OR z.est_generale = 1 OR z.type_zone = 'generale' THEN 1 ELSE 0 END AS is_member,
                    (SELECT COUNT(*) FROM appartenance_zones members WHERE members.zone_id = z.id) AS membres_count
             FROM zones z
             LEFT JOIN appartenance_zones az
               ON az.zone_id = z.id AND az.utilisateur_id = :membership_user
+            LEFT JOIN zone_administrators zone_admin
+              ON zone_admin.zone_id = z.id AND zone_admin.utilisateur_id = :zone_admin_user
             WHERE z.est_active = 1
               AND (
                   :view_all = 1 
                   OR az.utilisateur_id IS NOT NULL 
                   OR z.visibilite = 'public'
                   OR EXISTS (SELECT 1 FROM zone_invitations zi WHERE zi.zone_id = z.id AND zi.invite_id = :invite_user AND zi.statut = 'en_attente')
+                  OR z.id = :shared_zone
               )
             ORDER BY FIELD(z.type_zone, 'generale', 'filiere', 'professeurs', 'delegation', 'libre'), z.nom
         ");
         $statement->execute([
             'membership_user' => $userId,
+            'role_owner' => $userId,
+            'zone_admin_user' => $userId,
             'invite_user'     => $userId,
+            'shared_zone'     => $sharedZoneId,
             'view_all'        => $canViewAll ? 1 : 0,
         ]);
         $zones = $statement->fetchAll(PDO::FETCH_ASSOC);
@@ -181,7 +217,8 @@ class Salon {
         int $limit = 50,
         ?int $zoneId = null,
         ?int $tagId = null,
-        ?int $publicationId = null
+        ?int $publicationId = null,
+        ?string $typeFilter = null
     ): array {
         if (!$this->pdo || $userId <= 0) {
             return [];
@@ -225,12 +262,29 @@ class Salon {
             $parameters['publication_id'] = $publicationId;
         }
 
+        if ($typeFilter === 'annonce') {
+            $conditions[] = "p.type_publication = 'annonce' AND (
+                u.role IN ('administrateur', 'admin', 'professeur', 'delegue_general', 'delegue_de_classe', 'delegue', 'moderateur')
+                OR EXISTS (
+                    SELECT 1 FROM appartenance_zones az_role
+                    WHERE az_role.utilisateur_id = u.id
+                      AND az_role.role_dans_zone IN ('admin_zone', 'delegue_general', 'delegue_de_classe')
+                )
+            )";
+        } elseif ($typeFilter === 'sondage') {
+            $conditions[] = "p.type_publication IN ('sondage', 'question')";
+        } elseif ($typeFilter === 'discussion') {
+            $conditions[] = "p.type_publication = 'discussion'";
+        }
+
+        $pinnedOrder = "CASE WHEN p.est_epingle = 1 OR p.statut = 'epingle' THEN 1 ELSE 0 END DESC";
         $orderBy = $view === 'popular'
-            ? '(likes_count + comments_count) DESC, likes_count DESC, p.date_creation DESC'
-            : 'p.date_creation DESC';
+            ? $pinnedOrder . ', (likes_count + comments_count) DESC, likes_count DESC, p.date_creation DESC'
+            : $pinnedOrder . ', p.date_creation DESC';
 
         $sql = "
             SELECT p.id, p.titre, p.contenu, p.type_publication, p.statut, p.date_creation,
+                   p.est_epingle, p.commentaires_fermes,
                    u.id AS author_id, u.prenom, u.nom, u.role AS author_role, u.avatar_url,
                    c.id AS category_id, c.nom AS category_name,
                    z.id AS zone_id, z.nom AS zone_name, z.type_zone,
@@ -634,8 +688,8 @@ class Salon {
         $typeZone = in_array($typeZone, ['generale', 'filiere', 'professeurs', 'delegation', 'libre'], true) ? $typeZone : 'libre';
 
         $stmt = $this->pdo->prepare("
-            INSERT INTO zones (nom, type_zone, visibilite, description, createur_id)
-            VALUES (:nom, :type_zone, :visibilite, :description, :createur_id)
+            INSERT INTO zones (nom, type_zone, visibilite, description, createur_id, est_generale)
+            VALUES (:nom, :type_zone, :visibilite, :description, :createur_id, :est_generale)
         ");
 
         $success = $stmt->execute([
@@ -643,7 +697,8 @@ class Salon {
             'type_zone'   => $typeZone,
             'visibilite'  => $visibilite,
             'description' => $description,
-            'createur_id' => $createurId
+            'createur_id' => $createurId,
+            'est_generale' => $typeZone === 'generale' ? 1 : 0,
         ]);
 
         if (!$success) {
@@ -652,17 +707,25 @@ class Salon {
 
         $newZoneId = (int)$this->pdo->lastInsertId();
 
-        // Règle : Le créateur devient admin_zone dès la création
+        // Keep institutional zone roles separate from local zone administration.
         if ($createurId && $createurId > 0) {
-            $insertAdmin = $this->pdo->prepare("
+        $insertMember = $this->pdo->prepare("
                 INSERT INTO appartenance_zones (utilisateur_id, zone_id, role_dans_zone, date_ajout)
-                VALUES (:user_id, :zone_id, 'admin_zone', NOW())
-                ON DUPLICATE KEY UPDATE role_dans_zone = 'admin_zone'
+            VALUES (:user_id, :zone_id, 'membre', NOW())
+            ON DUPLICATE KEY UPDATE date_ajout = date_ajout
             ");
-            $insertAdmin->execute([
+        $insertMember->execute([
                 'user_id' => $createurId,
                 'zone_id' => $newZoneId
             ]);
+        $insertAdmin = $this->pdo->prepare(
+            'INSERT INTO zone_administrators (zone_id, utilisateur_id, attribue_par) VALUES (:zone_id, :user_id, :assigned_by)'
+        );
+        $insertAdmin->execute([
+            'zone_id' => $newZoneId,
+            'user_id' => $createurId,
+            'assigned_by' => $createurId,
+        ]);
         }
 
         // Création des catégories initiales (au moins une catégorie par défaut)
@@ -730,7 +793,7 @@ class Salon {
     }
 
     /**
-     * Rejoindre une zone publique (ou privée avec invitation)
+     * Rejoindre une zone publique ou demander l'accès à une zone privée.
      */
     public function joinZone(int $userId, int $zoneId): array {
         if ($userId <= 0 || $zoneId <= 0 || !$this->pdo) {
@@ -750,17 +813,13 @@ class Salon {
             return ['success' => true, 'message' => 'Vous êtes déjà membre de cette zone.'];
         }
 
-        // Si zone privée, vérifier invitation acceptée
         if ($zone['visibilite'] === 'prive') {
-            $invStmt = $this->pdo->prepare("
-                SELECT id FROM zone_invitations 
-                WHERE zone_id = ? AND invite_id = ? AND statut IN ('en_attente', 'acceptee')
-                LIMIT 1
-            ");
-            $invStmt->execute([$zoneId, $userId]);
-            if (!$invStmt->fetchColumn()) {
-                return ['success' => false, 'message' => 'Cette zone est privée. Vous devez être invité pour la rejoindre.'];
-            }
+            $legacyInvitation = $this->pdo->prepare(
+                "SELECT invite_par FROM zone_invitations WHERE zone_id = ? AND invite_id = ? AND statut = 'en_attente' LIMIT 1"
+            );
+            $legacyInvitation->execute([$zoneId, $userId]);
+            $inviterId = (int)($legacyInvitation->fetchColumn() ?: $userId);
+            return $this->createZoneJoinRequest($userId, $zoneId, $inviterId);
         }
 
         $ins = $this->pdo->prepare("
@@ -770,15 +829,111 @@ class Salon {
         ");
         $ins->execute([$userId, $zoneId]);
 
-        // Si invitation en attente, marquer comme acceptée
-        $upInv = $this->pdo->prepare("
-            UPDATE zone_invitations 
-            SET statut = 'acceptee', date_reponse = NOW() 
-            WHERE zone_id = ? AND invite_id = ? AND statut = 'en_attente'
-        ");
-        $upInv->execute([$zoneId, $userId]);
-
         return ['success' => true, 'message' => "Vous avez rejoint la zone « {$zone['nom']} »."];
+    }
+
+    private function createZoneJoinRequest(int $userId, int $zoneId, int $requestedBy): array {
+        if (!$this->pdo) {
+            return ['success' => false, 'message' => 'La base de données est indisponible.'];
+        }
+
+        $pending = $this->pdo->prepare(
+            "SELECT id FROM zone_join_requests WHERE zone_id = :zone_id AND utilisateur_id = :user_id AND statut = 'en_attente' LIMIT 1"
+        );
+        $pending->execute(['zone_id' => $zoneId, 'user_id' => $userId]);
+        if ($pending->fetchColumn()) {
+            return ['success' => true, 'message' => 'Votre demande est déjà en attente de validation par un administrateur.'];
+        }
+
+        $zoneStatement = $this->pdo->prepare('SELECT nom FROM zones WHERE id = :zone_id AND est_active = 1 LIMIT 1');
+        $zoneStatement->execute(['zone_id' => $zoneId]);
+        $zoneName = $zoneStatement->fetchColumn();
+        if (!is_string($zoneName)) {
+            return ['success' => false, 'message' => 'Zone introuvable ou inactive.'];
+        }
+
+        $request = $this->pdo->prepare(
+            "INSERT INTO zone_join_requests (zone_id, utilisateur_id, demande_par, statut, date_demande, traite_par, date_traitement)
+             VALUES (:zone_id, :user_id, :requested_by, 'en_attente', NOW(), NULL, NULL)
+             ON DUPLICATE KEY UPDATE demande_par = VALUES(demande_par), statut = 'en_attente',
+                                     date_demande = NOW(), traite_par = NULL, date_traitement = NULL"
+        );
+        $request->execute([
+            'zone_id' => $zoneId,
+            'user_id' => $userId,
+            'requested_by' => max(1, $requestedBy),
+        ]);
+
+        $nameStatement = $this->pdo->prepare('SELECT prenom, nom FROM utilisateurs WHERE id = :user_id LIMIT 1');
+        $nameStatement->execute(['user_id' => $userId]);
+        $requester = $nameStatement->fetch(PDO::FETCH_ASSOC) ?: [];
+        $requesterName = trim((string)($requester['prenom'] ?? '') . ' ' . (string)($requester['nom'] ?? ''));
+        $adminStatement = $this->pdo->prepare(
+            'SELECT utilisateur_id FROM zone_administrators WHERE zone_id = :zone_id
+             UNION SELECT createur_id FROM zones WHERE id = :owner_zone AND createur_id IS NOT NULL'
+        );
+        $adminStatement->execute(['zone_id' => $zoneId, 'owner_zone' => $zoneId]);
+        $notification = $this->pdo->prepare(
+            "INSERT INTO notifications (utilisateur_id, type_notification, contenu, lien, date_creation)
+             VALUES (:user_id, 'zone_join_request', :content, :link, NOW())"
+        );
+        $requestUrl = url('zones/manage?zone_id=' . $zoneId . '#zone-join-requests');
+        foreach ($adminStatement->fetchAll(PDO::FETCH_COLUMN) as $adminId) {
+            $notification->execute([
+                'user_id' => (int)$adminId,
+                'content' => "{$requesterName} demande à rejoindre la zone « {$zoneName} ».",
+                'link' => $requestUrl,
+            ]);
+        }
+
+        return [
+            'success' => true,
+            'message' => "Votre demande pour rejoindre « {$zoneName} » a été envoyée aux administrateurs.",
+        ];
+    }
+
+    public function getZoneJoinRequestStatus(int $userId, int $zoneId): ?string {
+        if (!$this->pdo || $userId <= 0 || $zoneId <= 0) {
+            return null;
+        }
+        $statement = $this->pdo->prepare(
+            "SELECT statut FROM zone_join_requests WHERE zone_id = :zone_id AND utilisateur_id = :user_id LIMIT 1"
+        );
+        $statement->execute(['zone_id' => $zoneId, 'user_id' => $userId]);
+        $status = $statement->fetchColumn();
+        return is_string($status) ? $status : null;
+    }
+
+    public function getOrCreateZoneInviteToken(int $userId, int $zoneId): ?string {
+        if (!$this->pdo || $userId <= 0 || $zoneId <= 0 || !$this->isZoneMember($userId, $zoneId)) {
+            return null;
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $insert = $this->pdo->prepare(
+            'INSERT INTO zone_invite_links (zone_id, token, cree_par) VALUES (:zone_id, :token, :creator)
+             ON DUPLICATE KEY UPDATE zone_id = VALUES(zone_id)'
+        );
+        $insert->execute(['zone_id' => $zoneId, 'token' => $token, 'creator' => $userId]);
+        $statement = $this->pdo->prepare('SELECT token FROM zone_invite_links WHERE zone_id = :zone_id LIMIT 1');
+        $statement->execute(['zone_id' => $zoneId]);
+        $storedToken = $statement->fetchColumn();
+        return is_string($storedToken) ? $storedToken : null;
+    }
+
+    public function getZoneByInviteToken(string $token): ?array {
+        if (!$this->pdo || !preg_match('/^[a-f0-9]{64}$/', $token)) {
+            return null;
+        }
+        $statement = $this->pdo->prepare(
+            'SELECT zone.id, zone.nom, zone.visibilite, zone.est_active
+             FROM zone_invite_links link
+             JOIN zones zone ON zone.id = link.zone_id
+             WHERE link.token = :token LIMIT 1'
+        );
+        $statement->execute(['token' => $token]);
+        $zone = $statement->fetch(PDO::FETCH_ASSOC);
+        return is_array($zone) && (int)$zone['est_active'] === 1 ? $zone : null;
     }
 
     /**
@@ -801,12 +956,10 @@ class Salon {
             return ['success' => false, 'message' => 'Vous ne pouvez pas quitter la Zone Générale.'];
         }
 
-        // Vérifier si l'utilisateur est le seul admin_zone
-        $roleInZone = $this->getZoneRole($userId, $zoneId);
-        if ($roleInZone === 'admin_zone') {
+        if (RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId)) {
             $adminCountStmt = $this->pdo->prepare("
-                SELECT COUNT(*) FROM appartenance_zones 
-                WHERE zone_id = ? AND role_dans_zone = 'admin_zone'
+                SELECT COUNT(*) FROM zone_administrators
+                WHERE zone_id = ?
             ");
             $adminCountStmt->execute([$zoneId]);
             $adminCount = (int)$adminCountStmt->fetchColumn();
@@ -823,10 +976,35 @@ class Salon {
                 if ($otherMembers > 0) {
                     return [
                         'success' => false, 
-                        'message' => 'Vous êtes le seul administrateur de cette zone. Veuillez désigner un autre administrateur avant de la quitter.'
+                        'message' => 'Vous êtes le seul administrateur de cette zone. Nommez un autre administrateur ou transférez la propriété avant de la quitter.'
                     ];
                 }
             }
+        }
+
+        if ((int)$zone['createur_id'] === $userId && RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId)) {
+            $nextOwnerStatement = $this->pdo->prepare(
+                'SELECT utilisateur_id FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id <> :user_id ORDER BY date_attribution LIMIT 1'
+            );
+            $nextOwnerStatement->execute(['zone_id' => $zoneId, 'user_id' => $userId]);
+            $nextOwnerId = (int)$nextOwnerStatement->fetchColumn();
+            if ($nextOwnerId > 0) {
+                $this->pdo->prepare('UPDATE zones SET createur_id = :creator_id WHERE id = :zone_id')
+                    ->execute(['creator_id' => $nextOwnerId, 'zone_id' => $zoneId]);
+                $this->pdo->prepare(
+                    'DELETE FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :former_owner'
+                )->execute(['zone_id' => $zoneId, 'former_owner' => $userId]);
+            } else {
+                $this->pdo->prepare('UPDATE zones SET createur_id = NULL WHERE id = :zone_id')
+                    ->execute(['zone_id' => $zoneId]);
+                $this->pdo->prepare(
+                    'DELETE FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :former_owner'
+                )->execute(['zone_id' => $zoneId, 'former_owner' => $userId]);
+            }
+        } elseif (RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId)) {
+            $this->pdo->prepare(
+                'DELETE FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :user_id'
+            )->execute(['zone_id' => $zoneId, 'user_id' => $userId]);
         }
 
         $del = $this->pdo->prepare("DELETE FROM appartenance_zones WHERE utilisateur_id = ? AND zone_id = ?");
@@ -836,7 +1014,7 @@ class Salon {
     }
 
     /**
-     * Inviter un utilisateur dans une zone privée
+     * Invite a zone member by account identifier; private zones require admin approval.
      */
     public function inviteToZone(int $inviterId, int $zoneId, int $invitedUserId): array {
         if ($inviterId <= 0 || $zoneId <= 0 || $invitedUserId <= 0 || !$this->pdo) {
@@ -847,23 +1025,19 @@ class Salon {
             return ['success' => false, 'message' => 'Vous ne pouvez pas vous inviter vous-même.'];
         }
 
-        // Vérifier les droits de l'inviteur (doit être admin_zone ou administrateur général)
-        $role = $this->getZoneRole($inviterId, $zoneId);
         $userRoleStmt = $this->pdo->prepare("SELECT role, prenom, nom FROM utilisateurs WHERE id = ? LIMIT 1");
         $userRoleStmt->execute([$inviterId]);
         $inviterUser = $userRoleStmt->fetch(PDO::FETCH_ASSOC);
 
-        $isGlobalAdmin = in_array($inviterUser['role'] ?? '', ['administrateur', 'admin'], true);
-        if ($role !== 'admin_zone' && !$isGlobalAdmin) {
-            return ['success' => false, 'message' => 'Seul un administrateur de la zone peut envoyer des invitations.'];
+        if (!$this->isZoneMember($inviterId, $zoneId)) {
+            return ['success' => false, 'message' => 'Seuls les membres de la zone peuvent inviter des personnes.'];
         }
 
-        // Vérifier la zone
-        $zoneStmt = $this->pdo->prepare("SELECT id, nom, visibilite FROM zones WHERE id = ? LIMIT 1");
+        $zoneStmt = $this->pdo->prepare("SELECT id, nom, visibilite, est_active FROM zones WHERE id = ? LIMIT 1");
         $zoneStmt->execute([$zoneId]);
         $zone = $zoneStmt->fetch(PDO::FETCH_ASSOC);
-        if (!$zone) {
-            return ['success' => false, 'message' => 'Zone introuvable.'];
+        if (!$zone || (int)$zone['est_active'] !== 1) {
+            return ['success' => false, 'message' => 'Zone introuvable ou inactive.'];
         }
 
         // Vérifier si la personne invitée existe et est active
@@ -879,34 +1053,45 @@ class Salon {
             return ['success' => false, 'message' => "{$targetUser['prenom']} {$targetUser['nom']} est déjà membre de cette zone."];
         }
 
-        // Enregistrer l'invitation
-        $invStmt = $this->pdo->prepare("
-            INSERT INTO zone_invitations (zone_id, invite_par, invite_id, statut, date_invitation)
-            VALUES (:zone_id, :invite_par, :invite_id, 'en_attente', NOW())
-            ON DUPLICATE KEY UPDATE 
-                invite_par = :invite_par_up,
-                statut = 'en_attente',
-                date_invitation = NOW(),
-                date_reponse = NULL
-        ");
-        $invStmt->execute([
-            'zone_id'          => $zoneId,
-            'invite_par'       => $inviterId,
-            'invite_id'        => $invitedUserId,
-            'invite_par_up'    => $inviterId
-        ]);
-
-        // Envoyer une notification à l'invité
-        $notifStmt = $this->pdo->prepare("
-            INSERT INTO notifications (utilisateur_id, type_notification, contenu, lien, date_creation)
-            VALUES (?, 'zone_invitation', ?, ?, NOW())
-        ");
         $inviterFullName = trim(($inviterUser['prenom'] ?? '') . ' ' . ($inviterUser['nom'] ?? ''));
-        $notifMsg = "{$inviterFullName} vous invite à rejoindre la zone privée « {$zone['nom']} ».";
-        $notifLink = url("salon?zone={$zoneId}");
-        $notifStmt->execute([$invitedUserId, $notifMsg, $notifLink]);
+        if ($zone['visibilite'] === 'prive') {
+            $result = $this->createZoneJoinRequest($invitedUserId, $zoneId, $inviterId);
+            if (!$result['success']) {
+                return $result;
+            }
+            $notifStmt = $this->pdo->prepare(
+                "INSERT INTO notifications (utilisateur_id, type_notification, contenu, lien, date_creation)
+                 VALUES (?, 'zone_invitation_pending', ?, ?, NOW())"
+            );
+            $inviteToken = $this->getOrCreateZoneInviteToken($inviterId, $zoneId);
+            $inviteLink = $inviteToken !== null
+                ? url('login?zone_invite_token=' . rawurlencode($inviteToken))
+                : url("salon?zone={$zoneId}");
+            $notifStmt->execute([
+                $invitedUserId,
+                "{$inviterFullName} vous propose de rejoindre « {$zone['nom']} ». Un administrateur doit approuver l’accès.",
+                $inviteLink,
+            ]);
+            return [
+                'success' => true,
+                'message' => "La demande pour {$targetUser['prenom']} {$targetUser['nom']} a été envoyée aux administrateurs de la zone.",
+            ];
+        }
 
-        return ['success' => true, 'message' => "Invitation envoyée avec succès à {$targetUser['prenom']} {$targetUser['nom']}."];
+        $this->pdo->prepare(
+            "INSERT INTO appartenance_zones (utilisateur_id, zone_id, role_dans_zone, date_ajout)
+             VALUES (?, ?, 'membre', NOW()) ON DUPLICATE KEY UPDATE date_ajout = NOW()"
+        )->execute([$invitedUserId, $zoneId]);
+        $notifStmt = $this->pdo->prepare(
+            "INSERT INTO notifications (utilisateur_id, type_notification, contenu, lien, date_creation)
+             VALUES (?, 'zone_invitation', ?, ?, NOW())"
+        );
+        $notifStmt->execute([
+            $invitedUserId,
+            "{$inviterFullName} vous a ajouté à la zone publique « {$zone['nom']} ».",
+            url("salon?zone={$zoneId}"),
+        ]);
+        return ['success' => true, 'message' => "{$targetUser['prenom']} {$targetUser['nom']} a rejoint la zone publique."];
     }
 
     /**
@@ -931,6 +1116,24 @@ class Salon {
 
         if (!$invitation) {
             return ['success' => false, 'message' => 'Invitation introuvable ou déjà traitée.'];
+        }
+
+        if ($decision === 'acceptee' && $invitation['visibilite'] === 'prive') {
+            $requestResult = $this->createZoneJoinRequest(
+                $userId,
+                (int)$invitation['zone_id'],
+                (int)$invitation['invite_par']
+            );
+            if (!$requestResult['success']) {
+                return $requestResult;
+            }
+            $this->pdo->prepare(
+                "UPDATE zone_invitations SET statut = 'acceptee', date_reponse = NOW() WHERE id = :id"
+            )->execute(['id' => $invitationId]);
+            return [
+                'success' => true,
+                'message' => "Votre demande pour rejoindre « {$invitation['zone_nom']} » attend maintenant la validation d’un administrateur.",
+            ];
         }
 
         $up = $this->pdo->prepare("
@@ -995,6 +1198,358 @@ class Salon {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function getManagedZoneInvitations(int $userId, int $zoneId): array {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            return [];
+        }
+
+        $statement = $this->pdo->prepare(
+            "SELECT invitation.id, invitation.invite_id, invitation.date_invitation,
+                    account.prenom, account.nom, account.email
+             FROM zone_invitations invitation
+             JOIN utilisateurs account ON account.id = invitation.invite_id
+             WHERE invitation.zone_id = :zone_id AND invitation.statut = 'en_attente'
+             ORDER BY invitation.date_invitation DESC"
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getManagedZoneInvitationHistory(int $userId, int $zoneId): array {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            return [];
+        }
+
+        $statement = $this->pdo->prepare(
+            "SELECT invitation.id, invitation.statut, invitation.date_invitation, invitation.date_reponse,
+                    account.prenom, account.nom, account.email
+             FROM zone_invitations invitation
+             JOIN utilisateurs account ON account.id = invitation.invite_id
+             WHERE invitation.zone_id = :zone_id AND invitation.statut <> 'en_attente'
+             ORDER BY COALESCE(invitation.date_reponse, invitation.date_invitation) DESC
+             LIMIT 30"
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getManagedZonePublications(int $userId, int $zoneId): array {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            return [];
+        }
+
+        $statement = $this->pdo->prepare(
+            "SELECT publication.id, publication.titre, publication.contenu, publication.type_publication,
+                    publication.statut, publication.est_epingle, publication.commentaires_fermes,
+                    publication.date_creation, account.prenom, account.nom,
+                    (SELECT COUNT(*) FROM commentaires comment WHERE comment.publication_id = publication.id) AS comments_count
+             FROM publications publication
+             JOIN utilisateurs account ON account.id = publication.utilisateur_id
+             WHERE publication.zone_id = :zone_id
+             ORDER BY publication.date_creation DESC
+             LIMIT 50"
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getManagedZoneComments(int $userId, int $zoneId): array {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            return [];
+        }
+
+        $statement = $this->pdo->prepare(
+            'SELECT comment.id, comment.publication_id, comment.contenu, comment.est_epingle,
+                    comment.date_creation, comment_author.prenom, comment_author.nom,
+                    publication.titre
+             FROM commentaires comment
+             JOIN publications publication ON publication.id = comment.publication_id
+             JOIN utilisateurs comment_author ON comment_author.id = comment.utilisateur_id
+             WHERE publication.zone_id = :zone_id
+             ORDER BY comment.date_creation DESC
+             LIMIT 50'
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function moderateManagedZoneContent(int $userId, int $zoneId, string $target, int $targetId, string $action): void {
+        if (!$this->pdo || $targetId <= 0
+            || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas modérer le contenu de cette zone.');
+        }
+
+        if ($target === 'publication') {
+            $select = $this->pdo->prepare(
+                'SELECT est_epingle, commentaires_fermes FROM publications
+                 WHERE id = :content_id AND zone_id = :zone_id LIMIT 1'
+            );
+            $select->execute(['content_id' => $targetId, 'zone_id' => $zoneId]);
+            $publication = $select->fetch(PDO::FETCH_ASSOC);
+            if (!$publication) {
+                throw new InvalidArgumentException('Publication introuvable dans cette zone.');
+            }
+
+            if ($action === 'pin') {
+                $statement = $this->pdo->prepare(
+                    'UPDATE publications SET est_epingle = :pinned
+                     WHERE id = :content_id AND zone_id = :zone_id'
+                );
+                $statement->execute([
+                    'pinned' => (int)!$publication['est_epingle'],
+                    'content_id' => $targetId,
+                    'zone_id' => $zoneId,
+                ]);
+                return;
+            }
+            if ($action === 'comments') {
+                $statement = $this->pdo->prepare(
+                    'UPDATE publications SET commentaires_fermes = :closed
+                     WHERE id = :content_id AND zone_id = :zone_id'
+                );
+                $statement->execute([
+                    'closed' => (int)!$publication['commentaires_fermes'],
+                    'content_id' => $targetId,
+                    'zone_id' => $zoneId,
+                ]);
+                return;
+            }
+            if ($action === 'delete') {
+                $attachments = Attachment::findForTarget($this->pdo, 'publication', $targetId);
+                $this->pdo->beginTransaction();
+                try {
+                    $delete = $this->pdo->prepare(
+                        'DELETE FROM publications WHERE id = :content_id AND zone_id = :zone_id'
+                    );
+                    $delete->execute(['content_id' => $targetId, 'zone_id' => $zoneId]);
+                    if ($delete->rowCount() !== 1) {
+                        throw new InvalidArgumentException('La publication a déjà été supprimée.');
+                    }
+                    $this->pdo->commit();
+                    Attachment::removeStoredFiles($this->pdo, $attachments);
+                    return;
+                } catch (Throwable $exception) {
+                    if ($this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    throw $exception;
+                }
+            }
+        } elseif ($target === 'comment' && in_array($action, ['pin', 'delete'], true)) {
+            $select = $this->pdo->prepare(
+                'SELECT comment.est_epingle
+                 FROM commentaires comment
+                 JOIN publications publication ON publication.id = comment.publication_id
+                 WHERE comment.id = :comment_id AND publication.zone_id = :zone_id LIMIT 1'
+            );
+            $select->execute(['comment_id' => $targetId, 'zone_id' => $zoneId]);
+            $isPinned = $select->fetchColumn();
+            if ($isPinned === false) {
+                throw new InvalidArgumentException('Commentaire introuvable dans cette zone.');
+            }
+            if ($action === 'pin') {
+                $statement = $this->pdo->prepare(
+                    'UPDATE commentaires SET est_epingle = :pinned
+                     WHERE id = :comment_id AND publication_id IN
+                       (SELECT id FROM publications WHERE zone_id = :zone_id)'
+                );
+                $statement->execute([
+                    'pinned' => (int)!$isPinned,
+                    'comment_id' => $targetId,
+                    'zone_id' => $zoneId,
+                ]);
+                return;
+            }
+
+            $attachments = Attachment::findForTarget($this->pdo, 'commentaire', $targetId);
+            $delete = $this->pdo->prepare(
+                'DELETE comment FROM commentaires comment
+                 JOIN publications publication ON publication.id = comment.publication_id
+                 WHERE comment.id = :comment_id AND publication.zone_id = :zone_id'
+            );
+            $delete->execute(['comment_id' => $targetId, 'zone_id' => $zoneId]);
+            if ($delete->rowCount() !== 1) {
+                throw new InvalidArgumentException('Le commentaire a déjà été supprimé.');
+            }
+            Attachment::removeStoredFiles($this->pdo, $attachments);
+            return;
+        }
+
+        throw new InvalidArgumentException('Action de modération invalide.');
+    }
+
+    public function reorderManagedCategory(int $userId, int $zoneId, int $categoryId, string $direction): void {
+        if (!$this->pdo || $categoryId <= 0 || !in_array($direction, ['up', 'down'], true)
+            || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas réordonner les salons de cette zone.');
+        }
+
+        $statement = $this->pdo->prepare(
+            'SELECT id, ordre FROM categories WHERE zone_id = :zone_id AND est_active = 1 ORDER BY ordre, nom, id'
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        $orderedCategories = $statement->fetchAll(PDO::FETCH_ASSOC);
+        $index = null;
+        foreach ($orderedCategories as $position => $category) {
+            if ((int)$category['id'] === $categoryId) {
+                $index = $position;
+                break;
+            }
+        }
+        if ($index === null) {
+            throw new InvalidArgumentException('Salon introuvable dans cette zone.');
+        }
+        $neighbor = $direction === 'up' ? $index - 1 : $index + 1;
+        if (!isset($orderedCategories[$neighbor])) {
+            return;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            [$orderedCategories[$index], $orderedCategories[$neighbor]] =
+                [$orderedCategories[$neighbor], $orderedCategories[$index]];
+            $update = $this->pdo->prepare(
+                'UPDATE categories SET ordre = :ordre WHERE id = :category_id AND zone_id = :zone_id'
+            );
+            foreach ($orderedCategories as $position => $category) {
+                $update->execute([
+                    'ordre' => $position + 1,
+                    'category_id' => (int)$category['id'],
+                    'zone_id' => $zoneId,
+                ]);
+            }
+            $this->pdo->commit();
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function getManagedZoneJoinRequests(int $userId, int $zoneId): array {
+        if (!$this->pdo || !RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId)) {
+            return [];
+        }
+        $statement = $this->pdo->prepare(
+            "SELECT request.id, request.utilisateur_id, request.demande_par, request.date_demande,
+                    account.prenom, account.nom, account.email,
+                    inviter.prenom AS inviter_prenom, inviter.nom AS inviter_nom
+             FROM zone_join_requests request
+             JOIN utilisateurs account ON account.id = request.utilisateur_id
+             JOIN utilisateurs inviter ON inviter.id = request.demande_par
+             WHERE request.zone_id = :zone_id AND request.statut = 'en_attente'
+             ORDER BY request.date_demande ASC"
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function reviewZoneJoinRequest(int $adminId, int $zoneId, int $requestId, string $decision): array {
+        if (!$this->pdo || $requestId <= 0
+            || !RoleAccess::canAdministerZone($this->pdo, $adminId, $zoneId)) {
+            return ['success' => false, 'message' => 'Vous ne pouvez pas traiter les demandes de cette zone.'];
+        }
+        if (!in_array($decision, ['acceptee', 'refusee'], true)) {
+            return ['success' => false, 'message' => 'Décision invalide.'];
+        }
+
+        $ownsTransaction = !$this->pdo->inTransaction();
+        if ($ownsTransaction) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $requestStatement = $this->pdo->prepare(
+                "SELECT request.utilisateur_id, account.prenom, account.nom, zone.nom AS zone_nom
+                 FROM zone_join_requests request
+                 JOIN utilisateurs account ON account.id = request.utilisateur_id
+                 JOIN zones zone ON zone.id = request.zone_id
+                 WHERE request.id = :request_id AND request.zone_id = :zone_id
+                   AND request.statut = 'en_attente'
+                 FOR UPDATE"
+            );
+            $requestStatement->execute(['request_id' => $requestId, 'zone_id' => $zoneId]);
+            $request = $requestStatement->fetch(PDO::FETCH_ASSOC);
+            if (!$request) {
+                if ($ownsTransaction) {
+                    $this->pdo->rollBack();
+                }
+                return ['success' => false, 'message' => 'Cette demande a déjà été traitée ou n’existe plus.'];
+            }
+
+            if ($decision === 'acceptee') {
+                $this->pdo->prepare(
+                    "INSERT INTO appartenance_zones (utilisateur_id, zone_id, role_dans_zone, date_ajout)
+                     VALUES (:user_id, :zone_id, 'membre', NOW())
+                     ON DUPLICATE KEY UPDATE date_ajout = NOW()"
+                )->execute(['user_id' => (int)$request['utilisateur_id'], 'zone_id' => $zoneId]);
+                $this->pdo->prepare(
+                    "UPDATE zone_invitations SET statut = 'acceptee', date_reponse = NOW()
+                     WHERE zone_id = :zone_id AND invite_id = :user_id AND statut = 'en_attente'"
+                )->execute(['zone_id' => $zoneId, 'user_id' => (int)$request['utilisateur_id']]);
+            } else {
+                $this->pdo->prepare(
+                    "UPDATE zone_invitations SET statut = 'refusee', date_reponse = NOW()
+                     WHERE zone_id = :zone_id AND invite_id = :user_id AND statut = 'en_attente'"
+                )->execute(['zone_id' => $zoneId, 'user_id' => (int)$request['utilisateur_id']]);
+            }
+
+            $this->pdo->prepare(
+                'UPDATE zone_join_requests
+                 SET statut = :status, traite_par = :admin_id, date_traitement = NOW()
+                 WHERE id = :request_id AND zone_id = :zone_id'
+            )->execute([
+                'status' => $decision,
+                'admin_id' => $adminId,
+                'request_id' => $requestId,
+                'zone_id' => $zoneId,
+            ]);
+
+            $fullName = trim((string)$request['prenom'] . ' ' . (string)$request['nom']);
+            $approved = $decision === 'acceptee';
+            $notification = $this->pdo->prepare(
+                "INSERT INTO notifications (utilisateur_id, type_notification, contenu, lien, date_creation)
+                 VALUES (:user_id, 'zone_join_request_result', :content, :link, NOW())"
+            );
+            $notification->execute([
+                'user_id' => (int)$request['utilisateur_id'],
+                'content' => $approved
+                    ? "Votre demande pour rejoindre « {$request['zone_nom']} » a été approuvée."
+                    : "Votre demande pour rejoindre « {$request['zone_nom']} » a été refusée.",
+                'link' => url('salon?zone=' . $zoneId),
+            ]);
+
+            if ($ownsTransaction) {
+                $this->pdo->commit();
+            }
+            return [
+                'success' => true,
+                'message' => $approved
+                    ? "{$fullName} a été ajouté à la zone."
+                    : "La demande de {$fullName} a été refusée.",
+            ];
+        } catch (Throwable $exception) {
+            if ($ownsTransaction && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function cancelManagedZoneInvitation(int $userId, int $zoneId, int $invitationId): bool {
+        if (!$this->pdo || $invitationId <= 0
+            || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas gérer les invitations de cette zone.');
+        }
+
+        $statement = $this->pdo->prepare(
+            "UPDATE zone_invitations SET statut = 'refusee', date_reponse = NOW()
+             WHERE id = :invitation_id AND zone_id = :zone_id AND statut = 'en_attente'"
+        );
+        $statement->execute(['invitation_id' => $invitationId, 'zone_id' => $zoneId]);
+        return $statement->rowCount() === 1;
+    }
+
     /**
      * Vérifie si un utilisateur est membre d'une zone
      */
@@ -1024,9 +1579,398 @@ class Salon {
             return null;
         }
 
-        $stmt = $this->pdo->prepare("SELECT role_dans_zone FROM appartenance_zones WHERE utilisateur_id = ? AND zone_id = ? LIMIT 1");
-        $stmt->execute([$userId, $zoneId]);
+        $stmt = $this->pdo->prepare(
+            "SELECT CASE
+                WHEN zone_admin.utilisateur_id IS NOT NULL OR zone.createur_id = :owner_id THEN 'admin_zone'
+                ELSE membership.role_dans_zone
+             END
+             FROM zones zone
+             LEFT JOIN appartenance_zones membership
+               ON membership.zone_id = zone.id AND membership.utilisateur_id = :member_id
+             LEFT JOIN zone_administrators zone_admin
+               ON zone_admin.zone_id = zone.id AND zone_admin.utilisateur_id = :admin_id
+             WHERE zone.id = :zone_id LIMIT 1"
+        );
+        $stmt->execute([
+            'owner_id' => $userId,
+            'member_id' => $userId,
+            'admin_id' => $userId,
+            'zone_id' => $zoneId,
+        ]);
         return $stmt->fetchColumn() ?: null;
+    }
+
+    public function getManageableZones(int $userId): array {
+        if (!$this->pdo || $userId <= 0) {
+            return [];
+        }
+
+        $zoneIds = RoleAccess::manageableZoneIds($this->pdo, $userId);
+        if (!$zoneIds) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($zoneIds), '?'));
+        $statement = $this->pdo->prepare(
+            "SELECT zone.id, zone.nom, zone.type_zone, zone.visibilite, zone.description,
+                    zone.createur_id, zone.est_generale, zone.date_creation,
+                    (SELECT COUNT(*) FROM appartenance_zones member WHERE member.zone_id = zone.id) AS membres_count
+             FROM zones zone
+             WHERE zone.id IN ($placeholders) AND zone.est_active = 1
+             ORDER BY zone.nom"
+        );
+        $statement->execute($zoneIds);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getManagedZoneMembers(int $userId, int $zoneId): array {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            return [];
+        }
+
+        $statement = $this->pdo->prepare(
+            "SELECT account.id, account.prenom, account.nom, account.email,
+                    membership.role_dans_zone, zone.createur_id,
+                    (zone_admin.utilisateur_id IS NOT NULL) AS is_zone_admin,
+                    account.role AS account_role
+             FROM appartenance_zones membership
+             JOIN utilisateurs account ON account.id = membership.utilisateur_id
+             JOIN zones zone ON zone.id = membership.zone_id
+             LEFT JOIN zone_administrators zone_admin
+               ON zone_admin.zone_id = zone.id AND zone_admin.utilisateur_id = account.id
+             WHERE membership.zone_id = :zone_id
+             ORDER BY CASE WHEN zone_admin.utilisateur_id IS NOT NULL OR zone.createur_id = account.id THEN 0 ELSE 1 END,
+                      account.prenom, account.nom"
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function updateManagedZone(
+        int $userId,
+        int $zoneId,
+        string $name,
+        string $description,
+        string $visibility
+    ): bool {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas gérer cette zone.');
+        }
+
+        $name = trim($name);
+        $description = trim($description);
+        if ($name === '' || mb_strlen($name) > 150 || mb_strlen($description) > 1000) {
+            throw new InvalidArgumentException('Le nom ou la description de la zone est invalide.');
+        }
+        if (!in_array($visibility, ['public', 'prive'], true)) {
+            throw new InvalidArgumentException('La visibilité sélectionnée est invalide.');
+        }
+
+        $canAdminister = RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId);
+        $statement = $this->pdo->prepare(
+            $canAdminister
+                ? 'UPDATE zones SET nom = :nom, description = :description, visibilite = :visibilite WHERE id = :zone_id AND est_active = 1'
+                : 'UPDATE zones SET description = :description WHERE id = :zone_id AND est_active = 1'
+        );
+        $parameters = [
+            'description' => $description !== '' ? $description : null,
+            'zone_id' => $zoneId,
+        ];
+        if ($canAdminister) {
+            $parameters['nom'] = $name;
+            $parameters['visibilite'] = $visibility;
+        }
+        $statement->execute($parameters);
+        return $statement->rowCount() >= 0;
+    }
+
+    public function setManagedZoneAdministrator(int $userId, int $zoneId, int $memberId, bool $isAdmin): void {
+        if (!$this->pdo || $memberId <= 0 || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas gérer les administrateurs de cette zone.');
+        }
+        if (!RoleAccess::isAdministrator($this->pdo, $userId)
+            && !RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Seul un administrateur de zone peut attribuer ce rôle.');
+        }
+
+        $zoneStatement = $this->pdo->prepare('SELECT createur_id FROM zones WHERE id = :zone_id AND est_active = 1');
+        $zoneStatement->execute(['zone_id' => $zoneId]);
+        $creatorId = (int)$zoneStatement->fetchColumn();
+        if ($creatorId <= 0 || $memberId === $creatorId) {
+            throw new InvalidArgumentException('Le créateur conserve toujours l’administration de sa zone.');
+        }
+
+        $memberStatement = $this->pdo->prepare(
+            'SELECT 1 FROM appartenance_zones WHERE zone_id = :zone_id AND utilisateur_id = :user_id'
+        );
+        $memberStatement->execute(['zone_id' => $zoneId, 'user_id' => $memberId]);
+        if (!$memberStatement->fetchColumn()) {
+            throw new InvalidArgumentException('La personne doit d’abord être membre de la zone.');
+        }
+
+        if ($isAdmin) {
+            $statement = $this->pdo->prepare(
+                'INSERT IGNORE INTO zone_administrators (zone_id, utilisateur_id, attribue_par)
+                 VALUES (:zone_id, :user_id, :assigned_by)'
+            );
+            $statement->execute([
+                'zone_id' => $zoneId,
+                'user_id' => $memberId,
+                'assigned_by' => $userId,
+            ]);
+        } else {
+            $statement = $this->pdo->prepare(
+                'DELETE FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :user_id'
+            );
+            $statement->execute(['zone_id' => $zoneId, 'user_id' => $memberId]);
+        }
+    }
+
+    public function removeManagedZoneMember(int $userId, int $zoneId, int $memberId): bool {
+        if (!$this->pdo || $memberId <= 0 || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas gérer les membres de cette zone.');
+        }
+        if ($memberId === $userId) {
+            throw new InvalidArgumentException('Vous ne pouvez pas vous retirer vous-même depuis cette page.');
+        }
+
+        $zoneStatement = $this->pdo->prepare(
+            'SELECT createur_id FROM zones WHERE id = :zone_id LIMIT 1'
+        );
+        $zoneStatement->execute(['zone_id' => $zoneId]);
+        $creatorId = $zoneStatement->fetchColumn();
+        if ($creatorId === false || (int)$creatorId === $memberId) {
+            throw new InvalidArgumentException('Transférez d’abord la propriété avant de retirer le créateur.');
+        }
+        $membership = $this->pdo->prepare(
+            'SELECT 1 FROM appartenance_zones WHERE zone_id = :zone_id AND utilisateur_id = :member_id LIMIT 1'
+        );
+        $membership->execute(['zone_id' => $zoneId, 'member_id' => $memberId]);
+        if (!$membership->fetchColumn()) {
+            throw new InvalidArgumentException('Ce membre ne fait pas partie de cette zone.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare(
+                'DELETE FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :member_id'
+            )->execute(['zone_id' => $zoneId, 'member_id' => $memberId]);
+            $statement = $this->pdo->prepare(
+                'DELETE FROM appartenance_zones WHERE zone_id = :zone_id AND utilisateur_id = :member_id'
+            );
+            $statement->execute(['zone_id' => $zoneId, 'member_id' => $memberId]);
+            $removed = $statement->rowCount() === 1;
+            $this->pdo->commit();
+            return $removed;
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function transferZoneAdministration(int $userId, int $zoneId, int $newAdminId): void {
+        if (!$this->pdo || $newAdminId <= 0
+            || !RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas transférer cette zone.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $zoneStatement = $this->pdo->prepare(
+                'SELECT createur_id, type_zone FROM zones WHERE id = :zone_id AND est_active = 1 FOR UPDATE'
+            );
+            $zoneStatement->execute(['zone_id' => $zoneId]);
+            $zone = $zoneStatement->fetch(PDO::FETCH_ASSOC);
+            if (!$zone) {
+                throw new InvalidArgumentException('Zone introuvable.');
+            }
+            if ($zone['type_zone'] !== 'libre') {
+                throw new InvalidArgumentException('Le transfert est réservé aux zones personnalisées.');
+            }
+
+            $memberStatement = $this->pdo->prepare(
+                'SELECT 1 FROM appartenance_zones WHERE zone_id = :zone_id AND utilisateur_id = :user_id FOR UPDATE'
+            );
+            $memberStatement->execute(['zone_id' => $zoneId, 'user_id' => $newAdminId]);
+            if (!$memberStatement->fetchColumn()) {
+                throw new InvalidArgumentException('Le nouvel administrateur doit être membre de la zone.');
+            }
+
+            $promote = $this->pdo->prepare(
+                'INSERT IGNORE INTO zone_administrators (zone_id, utilisateur_id, attribue_par)
+                 VALUES (:zone_id, :user_id, :assigned_by)'
+            );
+            $promote->execute([
+                'zone_id' => $zoneId,
+                'user_id' => $newAdminId,
+                'assigned_by' => $userId,
+            ]);
+
+            $updateCreator = $this->pdo->prepare(
+                'UPDATE zones SET createur_id = :creator_id WHERE id = :zone_id'
+            );
+            $updateCreator->execute(['creator_id' => $newAdminId, 'zone_id' => $zoneId]);
+            $formerCreatorId = (int)$zone['createur_id'];
+            if ($formerCreatorId > 0 && $formerCreatorId !== $newAdminId) {
+                $removeFormerCreator = $this->pdo->prepare(
+                    'DELETE FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :former_creator'
+                );
+                $removeFormerCreator->execute(['zone_id' => $zoneId, 'former_creator' => $formerCreatorId]);
+            }
+            $this->pdo->commit();
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    public function deactivateManagedCategory(int $userId, int $zoneId, int $categoryId): bool {
+        if (!$this->pdo || $categoryId <= 0
+            || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas gérer les salons de cette zone.');
+        }
+
+        $statement = $this->pdo->prepare(
+            'UPDATE categories SET est_active = 0 WHERE id = :category_id AND zone_id = :zone_id AND est_active = 1'
+        );
+        $statement->execute(['category_id' => $categoryId, 'zone_id' => $zoneId]);
+        return $statement->rowCount() === 1;
+    }
+
+    public function createManagedCategory(int $userId, int $zoneId, string $name, string $description): int {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas gérer les salons de cette zone.');
+        }
+        $name = trim($name);
+        $description = trim($description);
+        if ($name === '' || mb_strlen($name) > 150 || mb_strlen($description) > 1000) {
+            throw new InvalidArgumentException('Le nom ou la description du salon est invalide.');
+        }
+        $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $name), '-'));
+        if ($slug === '') {
+            throw new InvalidArgumentException('Le nom du salon est invalide.');
+        }
+        $orderStatement = $this->pdo->prepare(
+            'SELECT COALESCE(MAX(ordre), 0) + 1 FROM categories WHERE zone_id = :zone_id'
+        );
+        $orderStatement->execute(['zone_id' => $zoneId]);
+        $insert = $this->pdo->prepare(
+            'INSERT INTO categories (zone_id, nom, slug, description, ordre, est_active)
+             VALUES (:zone_id, :nom, :slug, :description, :ordre, 1)'
+        );
+        $insert->execute([
+            'zone_id' => $zoneId,
+            'nom' => $name,
+            'slug' => $slug,
+            'description' => $description !== '' ? $description : null,
+            'ordre' => (int)$orderStatement->fetchColumn(),
+        ]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    public function updateManagedCategory(
+        int $userId,
+        int $zoneId,
+        int $categoryId,
+        string $name,
+        string $description
+    ): void {
+        if (!$this->pdo || $categoryId <= 0
+            || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas gérer les salons de cette zone.');
+        }
+        $name = trim($name);
+        $description = trim($description);
+        if ($name === '' || mb_strlen($name) > 150 || mb_strlen($description) > 1000) {
+            throw new InvalidArgumentException('Le nom ou la description du salon est invalide.');
+        }
+        $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $name), '-'));
+        if ($slug === '') {
+            throw new InvalidArgumentException('Le nom du salon est invalide.');
+        }
+        $statement = $this->pdo->prepare(
+            'UPDATE categories SET nom = :nom, slug = :slug, description = :description
+             WHERE id = :category_id AND zone_id = :zone_id AND est_active = 1'
+        );
+        $statement->execute([
+            'nom' => $name,
+            'slug' => $slug,
+            'description' => $description !== '' ? $description : null,
+            'category_id' => $categoryId,
+            'zone_id' => $zoneId,
+        ]);
+        if ($statement->rowCount() === 0) {
+            $exists = $this->pdo->prepare(
+                'SELECT 1 FROM categories WHERE id = :category_id AND zone_id = :zone_id AND est_active = 1'
+            );
+            $exists->execute(['category_id' => $categoryId, 'zone_id' => $zoneId]);
+            if (!$exists->fetchColumn()) {
+                throw new InvalidArgumentException('Salon introuvable ou désactivé.');
+            }
+        }
+    }
+
+    public function archiveManagedZone(int $userId, int $zoneId): bool {
+        if (!$this->pdo || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId)) {
+            throw new InvalidArgumentException('Vous ne pouvez pas archiver cette zone.');
+        }
+        $statement = $this->pdo->prepare(
+            'UPDATE zones SET est_active = 0 WHERE id = :zone_id AND est_active = 1'
+        );
+        $statement->execute(['zone_id' => $zoneId]);
+        return $statement->rowCount() === 1;
+    }
+
+    public function deleteManagedZone(int $userId, int $zoneId): void {
+        if (!$this->pdo || $zoneId <= 0) {
+            throw new InvalidArgumentException('Zone invalide.');
+        }
+        $zoneStatement = $this->pdo->prepare(
+            'SELECT type_zone, createur_id FROM zones WHERE id = :zone_id LIMIT 1'
+        );
+        $zoneStatement->execute(['zone_id' => $zoneId]);
+        $zone = $zoneStatement->fetch(PDO::FETCH_ASSOC);
+        if (!$zone) {
+            throw new InvalidArgumentException('Zone introuvable.');
+        }
+
+        $isPlatformAdmin = RoleAccess::isAdministrator($this->pdo, $userId);
+        if (!$isPlatformAdmin
+            && ($zone['type_zone'] !== 'libre' || !RoleAccess::canManageZone($this->pdo, $userId, $zoneId))) {
+            throw new InvalidArgumentException('Seuls les administrateurs de cette zone personnalisée peuvent la supprimer.');
+        }
+
+        $statement = $this->pdo->prepare('DELETE FROM zones WHERE id = :zone_id');
+        $statement->execute(['zone_id' => $zoneId]);
+        if ($statement->rowCount() !== 1) {
+            throw new RuntimeException('La zone n’a pas pu être supprimée.');
+        }
+    }
+
+    public function setZoneActiveAsAdministrator(int $userId, int $zoneId, bool $isActive): bool {
+        if (!$this->pdo || $zoneId <= 0 || !RoleAccess::isAdministrator($this->pdo, $userId)) {
+            throw new InvalidArgumentException('Cette action est réservée à l’administration de la plateforme.');
+        }
+
+        $statement = $this->pdo->prepare(
+            'UPDATE zones SET est_active = :is_active WHERE id = :zone_id'
+        );
+        $statement->execute([
+            'is_active' => $isActive ? 1 : 0,
+            'zone_id' => $zoneId,
+        ]);
+        if ($statement->rowCount() === 0) {
+            $exists = $this->pdo->prepare('SELECT 1 FROM zones WHERE id = :zone_id');
+            $exists->execute(['zone_id' => $zoneId]);
+            if (!$exists->fetchColumn()) {
+                throw new InvalidArgumentException('Zone introuvable.');
+            }
+        }
+        return true;
     }
 
     /**
@@ -1039,12 +1983,23 @@ class Salon {
      * @param int $ordre
      * @return int|false
      */
-    public function createCategory(int $zoneId, string $nom, ?string $slug = null, ?string $description = null, int $ordre = 0) {
-        if (!$this->pdo) {
+    public function createCategory(
+        int $zoneId,
+        string $nom,
+        ?string $slug = null,
+        ?string $description = null,
+        int $ordre = 0,
+        ?int $actorId = null
+    ) {
+        if (!$this->pdo || $actorId === null
+            || !RoleAccess::canManageZone($this->pdo, $actorId, $zoneId)) {
             return false;
         }
 
         $nom = trim($nom);
+        if ($nom === '' || mb_strlen($nom) > 150) {
+            return false;
+        }
         if (empty($slug)) {
             $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $nom), '-'));
         }
@@ -1109,5 +2064,86 @@ class Salon {
         }
 
         return $filieres;
+    }
+
+    /**
+     * Recommande des zones pour l'utilisateur en se basant sur sa filière et son rôle
+     *
+     * @param int $userId
+     * @param string $userRole
+     * @return array
+     */
+    public function getRecommendedZones(int $userId, string $userRole): array {
+        if (!$this->pdo || $userId <= 0) {
+            return [];
+        }
+
+        // 1. Récupérer la filière de l'utilisateur
+        $filiereId = 0;
+        $filiereNom = '';
+        $filiereZoneId = 0;
+        try {
+            $userStmt = $this->pdo->prepare("
+                SELECT u.filiere_id, f.nom AS filiere_nom, f.zone_id AS filiere_zone_id
+                FROM utilisateurs u
+                LEFT JOIN filieres f ON f.id = u.filiere_id
+                WHERE u.id = ?
+                LIMIT 1
+            ");
+            $userStmt->execute([$userId]);
+            $userInfo = $userStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $filiereId = (int)($userInfo['filiere_id'] ?? 0);
+            $filiereNom = trim((string)($userInfo['filiere_nom'] ?? ''));
+            $filiereZoneId = (int)($userInfo['filiere_zone_id'] ?? 0);
+        } catch (Throwable $t) {
+            // Si la liaison filière échoue
+        }
+
+        $sql = "
+            SELECT z.id, z.nom, z.type_zone, z.visibilite, z.description,
+                   (SELECT COUNT(*) FROM appartenance_zones az WHERE az.zone_id = z.id) AS members_count,
+                   (
+                       CASE
+                           WHEN :filiere_zone_id > 0 AND z.id = :filiere_zone_id THEN 100
+                           WHEN :filiere_nom != '' AND z.type_zone = 'filiere' AND (z.nom LIKE :filiere_pattern OR :filiere_nom LIKE CONCAT('%', z.nom, '%')) THEN 95
+                           WHEN :role_prof = 1 AND z.type_zone = 'professeurs' THEN 85
+                           WHEN :role_delegue = 1 AND z.type_zone = 'delegation' THEN 85
+                           WHEN z.type_zone = 'libre' AND z.visibilite = 'public' THEN 50
+                           WHEN z.visibilite = 'public' THEN 40
+                           ELSE 10
+                       END
+                   ) AS relevance_score
+            FROM zones z
+            WHERE z.est_active = 1
+              AND z.est_generale = 0
+              AND z.type_zone != 'generale'
+              AND z.id NOT IN (
+                  SELECT az2.zone_id FROM appartenance_zones az2 WHERE az2.utilisateur_id = :user_id
+              )
+              AND (
+                  z.visibilite = 'public'
+                  OR (:filiere_zone_id > 0 AND z.id = :filiere_zone_id)
+                  OR (:role_prof = 1 AND z.type_zone = 'professeurs')
+                  OR (:role_delegue = 1 AND z.type_zone = 'delegation')
+              )
+            ORDER BY relevance_score DESC, members_count DESC, z.nom ASC
+            LIMIT 6
+        ";
+
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute([
+                'user_id' => $userId,
+                'filiere_zone_id' => $filiereZoneId,
+                'filiere_nom' => $filiereNom,
+                'filiere_pattern' => '%' . $filiereNom . '%',
+                'role_prof' => in_array($userRole, ['professeur', 'prof'], true) ? 1 : 0,
+                'role_delegue' => in_array($userRole, ['delegue', 'delegue_general', 'delegue_de_classe'], true) ? 1 : 0,
+            ]);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            error_log('getRecommendedZones error: ' . $e->getMessage());
+            return [];
+        }
     }
 }

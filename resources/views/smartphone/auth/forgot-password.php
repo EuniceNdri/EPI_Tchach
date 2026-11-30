@@ -8,7 +8,7 @@ $logoPath = $asset . '/images/logo.jpeg';
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title><?= htmlspecialchars($pageTitle) ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +18,7 @@ $logoPath = $asset . '/images/logo.jpeg';
   <link rel="stylesheet" href="<?= $asset ?>/css/smartphone/auth.css" />
   <?php include ROOT_PATH . '/resources/views/partials/theme-head.php'; ?>
 </head>
-<body>
+<body class="mobile-forgot-page">
   <?php include ROOT_PATH . '/resources/views/partials/theme-toggle.php'; ?>
   <!-- En-tête -->
   <header class="auth-header">
@@ -58,9 +58,15 @@ $logoPath = $asset . '/images/logo.jpeg';
     </aside>
     <section class="auth-card">
       <div class="auth-card-header">
-        <span class="auth-badge">Sécurité</span>
+        <div class="mobile-forgot-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z" />
+            <path d="M9 12a3 3 0 1 1 5.2 2M12 15v2" />
+          </svg>
+        </div>
+        <span class="auth-badge">Récupération sécurisée</span>
         <h1>Mot de passe oublié ?</h1>
-        <p>Entrez l'adresse email associée à votre compte. Nous vous enverrons un lien sécurisé pour réinitialiser votre mot de passe.</p>
+        <p>Indiquez l’adresse e-mail associée à votre compte. Vous pourrez ensuite suivre les instructions de réinitialisation.</p>
       </div>
 
       <?php if (!empty($error)): ?>
@@ -82,12 +88,39 @@ $logoPath = $asset . '/images/logo.jpeg';
           <label for="email" class="form-label">Adresse email</label>
           <div class="input-wrapper">
             <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-            <input type="email" id="email" name="email" class="form-input" placeholder="exemple@gmail.com" required autocomplete="email" />
+            <input type="email" id="email" name="email" class="form-input" placeholder="exemple@gmail.com" required autocomplete="email" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" />
           </div>
+          <p class="mobile-forgot-helper">Utilisez la même adresse que celle de votre compte EPI.</p>
         </div>
 
-        <button type="submit" class="btn-submit">Envoyer le lien de réinitialisation</button>
+        <div class="mobile-forgot-notice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span>Pour protéger votre compte, nous ne révélons pas si une adresse est enregistrée.</span>
+        </div>
+
+        <button type="submit" class="btn-submit">
+          <span>Envoyer la demande</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
       </form>
+
+      <div class="mobile-forgot-support">
+        <span class="mobile-forgot-support-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 13v-2a8 8 0 0 1 16 0v2" />
+            <path d="M4 13h3v6H6a2 2 0 0 1-2-2zm16 0h-3v6h1a2 2 0 0 0 2-2zM17 19a5 5 0 0 1-5 2" />
+          </svg>
+        </span>
+        <span>
+          <strong>Besoin d’aide ?</strong>
+          <small>Vous pouvez revenir à la connexion pour réessayer.</small>
+        </span>
+      </div>
 
       <div class="auth-card-footer">
         <span>Vous vous souvenez de votre mot de passe ?</span>

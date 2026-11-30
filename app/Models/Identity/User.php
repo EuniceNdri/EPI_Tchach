@@ -449,19 +449,196 @@ class User {
     }
 
     /**
-     * Réinitialisation du mot de passe
+     * Crée un code de récupération à usage unique, limité dans le temps.
      */
-    public function resetPassword(string $email, string $newPassword): bool {
+    public function createPasswordResetCode(string $email): ?array {
         if (!$this->pdo) {
-            return false;
+            throw new RuntimeException('La base de données est indisponible.');
         }
 
-        $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
-        $stmt = $this->pdo->prepare("UPDATE utilisateurs SET mot_de_passe = :mot_de_passe WHERE email = :email");
-        return $stmt->execute([
-            'mot_de_passe' => $hashedPassword,
-            'email'        => strtolower(trim($email))
-        ]);
+        $stmt = $this->pdo->prepare(
+            'SELECT id, email FROM utilisateurs WHERE LOWER(email) = LOWER(:email) LIMIT 1'
+        );
+        $stmt->execute(['email' => strtolower(trim($email))]);
+        $user = $stmt->fetch();
+        if (!$user) {
+            return null;
+        }
+
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $codeHash = password_hash($code, PASSWORD_DEFAULT);
+
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare(
+                'SELECT last_sent_at, last_sent_at > DATE_SUB(NOW(), INTERVAL 60 SECOND) AS is_cooling_down
+                 FROM password_reset_codes
+                 WHERE user_id = :user_id
+                 FOR UPDATE'
+            );
+            $lock->execute(['user_id' => (int) $user['id']]);
+            $existing = $lock->fetch();
+            if ($existing && (bool) $existing['is_cooling_down']) {
+                $this->pdo->rollBack();
+                return [
+                    'status' => 'cooldown',
+                    'user_id' => (int) $user['id'],
+                    'email' => (string) $user['email'],
+                    'code' => null,
+                ];
+            }
+
+            $save = $this->pdo->prepare(
+                'INSERT INTO password_reset_codes
+                    (user_id, code_hash, expires_at, attempts, last_sent_at, verified_at)
+                 VALUES (:user_id, :code_hash, DATE_ADD(NOW(), INTERVAL 10 MINUTE), 0, NOW(), NULL)
+                 ON DUPLICATE KEY UPDATE
+                    code_hash = VALUES(code_hash),
+                    expires_at = VALUES(expires_at),
+                    attempts = 0,
+                    last_sent_at = NOW(),
+                    verified_at = NULL'
+            );
+            $save->execute([
+                'user_id' => (int) $user['id'],
+                'code_hash' => $codeHash,
+            ]);
+            $this->pdo->commit();
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+
+        return [
+            'status' => 'sent',
+            'user_id' => (int) $user['id'],
+            'email' => (string) $user['email'],
+            'code' => $code,
+        ];
+    }
+
+    public function invalidatePasswordResetCode(int $userId): void {
+        if (!$this->pdo) {
+            throw new RuntimeException('La base de données est indisponible.');
+        }
+
+        $stmt = $this->pdo->prepare('DELETE FROM password_reset_codes WHERE user_id = :user_id');
+        $stmt->execute(['user_id' => $userId]);
+    }
+
+    public function verifyPasswordResetCode(int $userId, string $code): string {
+        if (!$this->pdo) {
+            throw new RuntimeException('La base de données est indisponible.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT code_hash, expires_at, expires_at <= NOW() AS is_expired, attempts, verified_at
+                 FROM password_reset_codes
+                 WHERE user_id = :user_id
+                 FOR UPDATE'
+            );
+            $stmt->execute(['user_id' => $userId]);
+            $reset = $stmt->fetch();
+
+            if (!$reset || (bool) $reset['is_expired']) {
+                $this->pdo->commit();
+                return 'expired';
+            }
+            if ((int) $reset['attempts'] >= 5) {
+                $this->pdo->commit();
+                return 'locked';
+            }
+            if (!preg_match('/^\d{6}$/', $code) || !password_verify($code, (string) $reset['code_hash'])) {
+                $attempts = $this->pdo->prepare(
+                    'UPDATE password_reset_codes SET attempts = attempts + 1 WHERE user_id = :user_id'
+                );
+                $attempts->execute(['user_id' => $userId]);
+                $this->pdo->commit();
+                return (int) $reset['attempts'] >= 4 ? 'locked' : 'invalid';
+            }
+
+            if (empty($reset['verified_at'])) {
+                $verified = $this->pdo->prepare(
+                    'UPDATE password_reset_codes SET verified_at = NOW() WHERE user_id = :user_id'
+                );
+                $verified->execute(['user_id' => $userId]);
+            }
+            $this->pdo->commit();
+            return 'verified';
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    /**
+     * Met à jour le mot de passe uniquement après validation d'un code récent.
+     */
+    public function resetPassword(int $userId, string $newPassword): string {
+        if (!$this->pdo) {
+            throw new RuntimeException('La base de données est indisponible.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $check = $this->pdo->prepare(
+                'SELECT user_id FROM password_reset_codes
+                 WHERE user_id = :user_id
+                   AND verified_at IS NOT NULL
+                   AND expires_at > NOW()
+                   AND verified_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE)
+                   AND attempts < 5
+                 FOR UPDATE'
+            );
+            $check->execute(['user_id' => $userId]);
+            if (!$check->fetch()) {
+                $this->pdo->rollBack();
+                return 'expired';
+            }
+
+            $currentPassword = $this->pdo->prepare(
+                'SELECT mot_de_passe FROM utilisateurs WHERE id = :user_id FOR UPDATE'
+            );
+            $currentPassword->execute(['user_id' => $userId]);
+            $currentHash = $currentPassword->fetchColumn();
+            if (!is_string($currentHash)) {
+                $this->pdo->rollBack();
+                return 'expired';
+            }
+            if (password_verify($newPassword, $currentHash)) {
+                $this->pdo->rollBack();
+                return 'reused';
+            }
+
+            $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
+            $update = $this->pdo->prepare(
+                'UPDATE utilisateurs SET mot_de_passe = :mot_de_passe WHERE id = :user_id'
+            );
+            $update->execute([
+                'mot_de_passe' => $hashedPassword,
+                'user_id' => $userId,
+            ]);
+            if ($update->rowCount() !== 1) {
+                $this->pdo->rollBack();
+                return 'expired';
+            }
+
+            $delete = $this->pdo->prepare('DELETE FROM password_reset_codes WHERE user_id = :user_id');
+            $delete->execute(['user_id' => $userId]);
+            $this->pdo->commit();
+            return 'updated';
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
     }
 
     /**
@@ -534,7 +711,7 @@ class User {
 
         if ($annee !== null) {
             $sql .= ", annee = :annee";
-            $params['annee'] = $annee;
+            $params['annee'] = $annee > 0 ? $annee : null;
         }
 
         if ($annee_scolaire_id !== null) {

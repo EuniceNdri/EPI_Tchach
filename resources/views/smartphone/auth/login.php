@@ -8,7 +8,7 @@ $logoPath = $asset . '/images/logo.jpeg';
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title><?= htmlspecialchars($pageTitle) ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +18,7 @@ $logoPath = $asset . '/images/logo.jpeg';
   <link rel="stylesheet" href="<?= $asset ?>/css/smartphone/auth.css" />
   <?php include ROOT_PATH . '/resources/views/partials/theme-head.php'; ?>
 </head>
-<body>
+<body class="mobile-login-page">
   <?php include ROOT_PATH . '/resources/views/partials/theme-toggle.php'; ?>
   <!-- En-tête -->
   <header class="auth-header">
@@ -58,9 +58,20 @@ $logoPath = $asset . '/images/logo.jpeg';
     </aside>
     <section class="auth-card">
       <div class="auth-card-header">
-        <span class="auth-badge">Espace Membres</span>
-        <h1>Bon retour parmi nous</h1>
-        <p>Connectez-vous à votre compte</p>
+        <div class="mobile-login-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 10.5 12 5l9 5.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+            <path d="M8 20v-6h8v6M7 10h.01M12 10h.01M17 10h.01" />
+          </svg>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m5 12 4 4L19 6" />
+            </svg>
+          </span>
+        </div>
+        <span class="auth-badge">Espace Membres EPI</span>
+        <h1>Connexion à votre espace</h1>
+        <p>Connectez-vous pour retrouver vos salons, cours et groupes d’entraide.</p>
       </div>
 
       <?php if (!empty($error)): ?>
@@ -112,9 +123,23 @@ $logoPath = $asset . '/images/logo.jpeg';
         <button type="submit" class="btn-submit">Se connecter</button>
       </form>
 
+      <div class="mobile-login-community">
+        <span class="mobile-login-community-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="10" cy="7" r="4" />
+            <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        </span>
+        <span>
+          <strong>La communauté EPI vous attend</strong>
+          <small>Échangez et apprenez avec les étudiants et enseignants.</small>
+        </span>
+      </div>
+
       <div class="auth-card-footer">
         <span>Vous n'avez pas encore de compte ?</span>
-        <a href="<?= $base ?>/register" class="auth-link">Créer un compte</a>
+        <a href="<?= $base ?>/register<?= !empty($_SESSION['pending_zone_invite_token']) ? '?zone_invite_token=' . rawurlencode((string)$_SESSION['pending_zone_invite_token']) : '' ?>" class="auth-link">Créer un compte</a>
       </div>
     </section>
     </div>

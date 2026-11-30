@@ -28,6 +28,8 @@ class ModerationController {
     private bool $isAdministrator = false;
     /** @var int[] */
     private array $classDelegateZones = [];
+    /** @var int[] */
+    private array $manageableZones = [];
 
     public function __construct() {
         global $pdo;
@@ -64,9 +66,10 @@ class ModerationController {
         if ($userId > 0 && $this->pdo instanceof PDO) {
             $this->isAdministrator = RoleAccess::isAdministrator($this->pdo, $userId);
             $this->classDelegateZones = RoleAccess::classDelegateZoneIds($this->pdo, $userId);
+            $this->manageableZones = RoleAccess::manageableZoneIds($this->pdo, $userId);
         }
 
-        if ($userId <= 0 || (!$this->isAdministrator && !$this->classDelegateZones)) {
+        if ($userId <= 0 || (!$this->isAdministrator && !$this->classDelegateZones && !$this->manageableZones)) {
             if ($isAjax) {
                 header('Content-Type: application/json; charset=UTF-8', true, 403);
                 echo json_encode(['success' => false, 'message' => 'Accès réservé à l’administration et aux délégués de classe.']);
@@ -94,17 +97,34 @@ class ModerationController {
 
         $reports = $this->signalementModel->getAllReports(
             $statut,
-            $this->isAdministrator ? null : $this->classDelegateZones,
+            $this->isAdministrator ? null : array_values(array_unique(array_merge(
+                $this->classDelegateZones,
+                $this->manageableZones
+            ))),
             $filterZoneId
         );
 
         $allZones = [];
         if ($this->pdo instanceof PDO) {
-            $zStmt = $this->pdo->query("SELECT id, nom, type_zone FROM zones WHERE est_active = 1 ORDER BY type_zone, nom");
+            if ($this->isAdministrator) {
+                $zStmt = $this->pdo->query("SELECT id, nom, type_zone FROM zones WHERE est_active = 1 ORDER BY type_zone, nom");
+            } else {
+                $zoneIds = array_values(array_unique(array_merge($this->classDelegateZones, $this->manageableZones)));
+                if ($zoneIds) {
+                    $placeholders = implode(',', array_fill(0, count($zoneIds), '?'));
+                    $zStmt = $this->pdo->prepare(
+                        "SELECT id, nom, type_zone FROM zones WHERE est_active = 1 AND id IN ($placeholders) ORDER BY type_zone, nom"
+                    );
+                    $zStmt->execute($zoneIds);
+                } else {
+                    $zStmt = null;
+                }
+            }
             $allZones = $zStmt ? $zStmt->fetchAll(PDO::FETCH_ASSOC) : [];
         }
 
         $activeAdminPage = 'moderation';
+        $isAdministrator = $this->isAdministrator;
         $showAdminLinks = $this->isAdministrator;
         $showModerationLink = true;
         $canModerateReports = true;

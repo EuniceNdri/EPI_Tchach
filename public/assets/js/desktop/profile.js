@@ -397,18 +397,54 @@ document.addEventListener("DOMContentLoaded", () => {
           });
 
           // Mettre à jour la filière
-          if (data.user.filiere) {
-            document.querySelectorAll(".profile-dynamic-filiere").forEach((el) => {
-              el.textContent = data.user.filiere;
-            });
-          }
+          document.querySelectorAll(".profile-dynamic-filiere").forEach((el) => {
+            el.textContent = data.user.filiere || el.dataset.emptyLabel || "Filière non spécifiée";
+          });
 
           // Mettre à jour l'année d'études
-          if (data.user.annee) {
-            const anneeLabel = Number(data.user.annee) === 1 ? "1ère année" : `${data.user.annee}ème année`;
+          const annee = Number(data.user.annee) || 0;
+          const anneeGroup = document.querySelector(".profile-dynamic-annee-group");
+          if (anneeGroup) {
+            anneeGroup.hidden = annee <= 0;
+          }
+          if (annee > 0) {
+            const anneeLabel = annee === 1 ? "1ère année" : `${annee}ème année`;
             document.querySelectorAll(".profile-dynamic-annee").forEach((el) => {
               el.textContent = anneeLabel;
             });
+          }
+
+          // Mettre à jour les compétences et les matières maîtrisées
+          const modulesContainer = document.querySelector("[data-profile-modules]");
+          if (modulesContainer) {
+            const modules = String(data.user.modules || "")
+              .split(",")
+              .map((module) => module.trim())
+              .filter(Boolean);
+            modulesContainer.replaceChildren();
+            if (modules.length) {
+              modules.forEach((module) => {
+                const chip = document.createElement("span");
+                chip.className = "campus-chip";
+                chip.textContent = module;
+                modulesContainer.appendChild(chip);
+              });
+            } else {
+              const emptyMessage = document.createElement("span");
+              emptyMessage.style.cssText = "font-size:0.8rem;color:var(--profile-text-muted);font-style:italic;";
+              emptyMessage.textContent = modulesContainer.dataset.emptyLabel || "Aucune compétence renseignée.";
+              modulesContainer.appendChild(emptyMessage);
+            }
+          }
+
+          // Mettre à jour la promotion affichée
+          const promoGroup = document.querySelector(".profile-dynamic-promo-group");
+          const schoolYear = profileEditForm.querySelector("#editAnneeScolaire");
+          if (promoGroup && schoolYear) {
+            const promo = schoolYear.selectedOptions[0]?.textContent.trim().replace(/\s*\(En cours\)\s*$/, "") || "";
+            promoGroup.hidden = promo === "";
+            const promoLabel = promoGroup.querySelector(".profile-dynamic-promo");
+            if (promoLabel) promoLabel.textContent = promo ? `Promo ${promo}` : "";
           }
 
           // 2. Fermer la modale

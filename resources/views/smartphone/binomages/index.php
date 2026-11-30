@@ -8,12 +8,19 @@ $base = is_string($pageBase) ? $pageBase : '';
 $pageAsset = $pageAsset ?? ($assetBase ?? ($base . '/public/assets'));
 $asset = is_string($pageAsset) ? $pageAsset : ($base . '/public/assets');
 $isFirstYear = (bool)($isFirstYear ?? false);
+$isEligible = isset($isEligible) ? (bool)$isEligible : true;
 $mentor = is_array($mentor ?? null) ? $mentor : null;
 $candidates = is_array($candidates ?? null) ? $candidates : [];
 $pendingRequests = is_array($pendingRequests ?? null) ? $pendingRequests : [];
+$outgoingRequests = is_array($outgoingRequests ?? null) ? $outgoingRequests : [];
 $mentees = is_array($mentees ?? null) ? $mentees : [];
 $csrfToken = is_string($csrfToken ?? null) ? $csrfToken : '';
 $activeTab = (string)($activeTab ?? ($isFirstYear ? 'mentor' : 'mentores'));
+$flashSuccess = is_string($flashSuccess ?? null) ? $flashSuccess : '';
+$flashError = is_string($flashError ?? null) ? $flashError : '';
+$hideMobileBottomNav = true;
+$zones = is_array($zones ?? null) ? $zones : [];
+$selectedZone = is_array($selectedZone ?? null) ? $selectedZone : null;
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -33,197 +40,271 @@ $activeTab = (string)($activeTab ?? ($isFirstYear ? 'mentor' : 'mentores'));
   <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/feedback.css">
   <?php include ROOT_PATH . '/resources/views/partials/theme-head.php'; ?>
 </head>
-<body class="mobile-app community-shell" data-base-url="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>">
+<body class="mobile-app mobile-without-bottom-nav community-shell" data-base-url="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>">
   <?php include ROOT_PATH . '/resources/views/partials/feedback-toast.php'; ?>
 
-  <!-- Topbar Mobile -->
   <header class="mobile-topbar">
-    <div style="display:flex; align-items:center; gap:0.5rem;">
-      <a href="<?= htmlspecialchars($base) ?>/salon" class="mobile-icon-btn" aria-label="Retour">
-        <span class="material-symbols-outlined">arrow_back</span>
+    <button type="button" class="mobile-brand-group mobile-brand-trigger" id="mobileOpenZonesDrawer" aria-label="Ouvrir la navigation">
+      <img src="<?= htmlspecialchars($asset) ?>/images/logo.jpeg" alt="Logo EPI" class="mobile-brand-logo">
+      <span class="mobile-brand-title">EPI <span>Tchach</span></span>
+    </button>
+    <div class="mobile-topbar-actions">
+      <a href="<?= htmlspecialchars($base) ?>/search" class="mobile-icon-btn" aria-label="Rechercher">
+        <span class="material-symbols-outlined">search</span>
       </a>
-      <span style="font-family:'Plus Jakarta Sans', sans-serif; font-weight:800; font-size:1.05rem; color:#00685f;">Binômage</span>
+      <a href="<?= htmlspecialchars($base) ?>/notifications" class="mobile-icon-btn" aria-label="Notifications">
+        <span class="material-symbols-outlined">notifications</span>
+      </a>
+      <a href="<?= htmlspecialchars($base) ?>/profile" class="mobile-icon-btn" aria-label="Mon profil">
+        <span class="material-symbols-outlined">person</span>
+      </a>
     </div>
   </header>
 
-  <main style="padding:0.75rem 0.75rem 2rem;">
-    <!-- En-tête informatif -->
-    <div style="background:linear-gradient(135deg, rgba(13,148,136,0.1) 0%, rgba(5,150,105,0.05) 100%); border:1px solid rgba(13,148,136,0.2); border-radius:16px; padding:1rem 1.15rem; margin-bottom:1rem;">
-      <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
-        <span class="material-symbols-outlined" style="color:#0d9488; font-size:22px;">volunteer_activism</span>
-        <strong style="font-size:0.95rem; color:#0f766e;">Programme Mentorat EPI</strong>
-      </div>
-      <p style="font-size:0.8rem; color:#334155; margin:0; line-height:1.4;">
-        <?= $isFirstYear
-          ? "Bénéficiez des conseils et de l'aide méthodologique d'un aîné de 2ème année de votre filière."
-          : "Partagez votre expérience et accompagnez des nouveaux arrivants dans leur réussite académique." ?>
-      </p>
-    </div>
+  <main class="mobile-binome-page">
+    <section class="mobile-binome-intro">
+      <span class="mobile-binome-eyebrow"><span class="material-symbols-outlined">handshake</span> Entraide étudiante</span>
+      <h1>Trouvez votre binôme idéal</h1>
+      <p><?= $isFirstYear
+        ? "Trouvez un mentor de votre filière pour vous accompagner dans votre première année."
+        : "Partagez votre expérience et accompagnez des étudiants de première année." ?></p>
+    </section>
 
-    <!-- Onglets dynamiques selon le niveau de l'étudiant -->
-    <nav class="mobile-feed-tabs" style="padding:0 0 0.85rem; margin-bottom:0.5rem;">
+    <?php if ($flashSuccess !== '' || $flashError !== ''): ?>
+      <div class="mobile-binome-feedback<?= $flashError !== '' ? ' is-error' : '' ?>" role="status">
+        <span class="material-symbols-outlined"><?= $flashError !== '' ? 'error' : 'check_circle' ?></span>
+        <span><?= htmlspecialchars($flashError !== '' ? $flashError : $flashSuccess, ENT_QUOTES, 'UTF-8') ?></span>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($isEligible): ?>
+    <nav class="mobile-feed-tabs mobile-binome-tabs" aria-label="Sections du binômage">
       <?php if ($isFirstYear): ?>
         <a href="<?= htmlspecialchars($base) ?>/binomes?tab=mentor" class="mobile-tab-pill <?= $activeTab === 'mentor' ? 'is-active' : '' ?>">
-          <span>Mon Mentor</span>
+          <span class="material-symbols-outlined">school</span><span>Mon mentor</span>
         </a>
         <a href="<?= htmlspecialchars($base) ?>/binomes?tab=candidats" class="mobile-tab-pill <?= $activeTab === 'candidats' ? 'is-active' : '' ?>">
-          <span>Trouver un mentor</span>
+          <span class="material-symbols-outlined">person_search</span><span>Mentors</span>
+        </a>
+        <a href="<?= htmlspecialchars($base) ?>/binomes?tab=demandes" class="mobile-tab-pill <?= $activeTab === 'demandes' ? 'is-active' : '' ?>">
+          <span class="material-symbols-outlined">outgoing_mail</span><span>Demandes</span>
+          <?php if (!empty($outgoingRequests)): ?><span class="mobile-binome-count"><?= count($outgoingRequests) ?></span><?php endif; ?>
         </a>
       <?php else: ?>
         <a href="<?= htmlspecialchars($base) ?>/binomes?tab=mentores" class="mobile-tab-pill <?= $activeTab === 'mentores' ? 'is-active' : '' ?>">
-          <span>Mes Mentorés</span>
-          <span style="font-size:0.72rem; opacity:0.85;">(<?= count($mentees) ?>)</span>
+          <span class="material-symbols-outlined">groups</span><span>Mes mentorés</span>
+          <span class="mobile-binome-count"><?= count($mentees) ?></span>
         </a>
         <a href="<?= htmlspecialchars($base) ?>/binomes?tab=demandes" class="mobile-tab-pill <?= $activeTab === 'demandes' ? 'is-active' : '' ?>">
-          <span>Demandes reçues</span>
-          <?php if (!empty($pendingRequests)): ?>
-            <span style="background:#ef4444; color:#fff; font-size:0.68rem; padding:1px 5px; border-radius:999px;"><?= count($pendingRequests) ?></span>
-          <?php endif; ?>
+          <span class="material-symbols-outlined">inbox</span><span>Demandes reçues</span>
+          <?php if (!empty($pendingRequests)): ?><span class="mobile-binome-count is-alert"><?= count($pendingRequests) ?></span><?php endif; ?>
         </a>
       <?php endif; ?>
     </nav>
+    <?php endif; ?>
 
     <!-- CONTENU ONGLET 1 (1ÈRE ANNÉE) : MON MENTOR -->
-    <?php if ($isFirstYear && $activeTab === 'mentor'): ?>
+    <?php if (!$isEligible): ?>
+      <div class="mobile-binome-empty">
+        <span class="material-symbols-outlined">school</span>
+        <h2>Binômage réservé aux étudiants</h2>
+        <p>Le programme de mentorat est disponible pour les étudiants ayant une filière renseignée.</p>
+      </div>
+    <?php elseif ($isFirstYear && $activeTab === 'mentor'): ?>
       <?php if ($mentor): ?>
-        <div class="mobile-post-card" style="border:2px solid #0d9488; padding:1.25rem 1rem;">
-          <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">
+        <article class="mobile-binome-card mobile-post-card">
+          <div class="mobile-binome-person">
             <?= renderAvatar($mentor['mentor_prenom'], $mentor['mentor_nom'], (string)($mentor['mentor_avatar'] ?? null), 52) ?>
             <div>
-              <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                <strong style="font-size:1rem; color:var(--community-text, #0f172a);"><?= htmlspecialchars($mentor['mentor_prenom'] . ' ' . $mentor['mentor_nom']) ?></strong>
+              <div class="mobile-binome-name">
+                <strong><?= htmlspecialchars($mentor['mentor_prenom'] . ' ' . $mentor['mentor_nom']) ?></strong>
                 <?= renderUserBadges([['code' => 'mentor', 'label' => 'Mentor', 'icon' => 'volunteer_activism', 'class' => 'badge-mentor', 'priority' => 1]], 1) ?>
               </div>
-              <span style="font-size:0.78rem; color:#64748b;"><?= htmlspecialchars((string)($mentor['filiere'] ?? '')) ?> · 2ème année</span>
+              <span class="mobile-binome-subtitle"><?= htmlspecialchars((string)($mentor['filiere'] ?? '')) ?> · <?= (int)($mentor['mentor_annee'] ?? 2) ?>e année</span>
             </div>
           </div>
-          <div style="background:rgba(13,148,136,0.06); padding:0.75rem; border-radius:10px; font-size:0.82rem; color:#0f766e; margin-bottom:1rem; line-height:1.4;">
-            🤝 <strong>Binômage validé :</strong> Vous pouvez contacter votre mentor directement pour toute question sur les cours ou les examens.
+          <p class="mobile-binome-description">Votre binômage est actif. Vous pouvez contacter votre mentor pour échanger sur vos cours et votre parcours.</p>
+          <div class="mobile-binome-actions">
+            <a class="mobile-binome-primary" href="<?= htmlspecialchars($base) ?>/messages?user=<?= (int)$mentor['mentor_id'] ?>">
+              <span class="material-symbols-outlined">chat</span> Contacter mon mentor
+            </a>
+            <a class="mobile-binome-secondary" href="<?= htmlspecialchars($base) ?>/profile?id=<?= (int)$mentor['mentor_id'] ?>">Voir le profil</a>
           </div>
-          <a href="<?= htmlspecialchars($base) ?>/messages?user=<?= (int)$mentor['mentor_id'] ?>" style="display:flex; align-items:center; justify-content:center; gap:6px; padding:0.65rem 1rem; border-radius:10px; background:#0d9488; color:#fff; font-weight:700; font-size:0.88rem; text-decoration:none;">
-            <span class="material-symbols-outlined" style="font-size:18px;">chat</span>
-            <span>Contacter mon mentor</span>
-          </a>
-        </div>
+        </article>
       <?php else: ?>
-        <div style="padding:2.5rem 1rem; text-align:center; background:#ffffff; border-radius:16px; border:1px solid #e2e8f0; color:#94a3b8;">
-          <span class="material-symbols-outlined" style="font-size:38px; color:#0d9488; margin-bottom:0.5rem;">school</span>
-          <p style="margin:0 0 0.5rem; font-weight:700; color:#475569;">Vous n'avez pas encore de mentor</p>
-          <p style="font-size:0.82rem; margin:0 0 1.25rem;">Consultez les mentors disponibles de 2ème année et envoyez une demande de parrainage !</p>
-          <a href="<?= htmlspecialchars($base) ?>/binomes?tab=candidats" style="display:inline-block; padding:0.55rem 1.25rem; border-radius:8px; background:#00685f; color:#fff; font-weight:700; font-size:0.85rem; text-decoration:none;">
-            Explorer les mentors disponibles
-          </a>
+        <div class="mobile-binome-empty">
+          <span class="material-symbols-outlined">school</span>
+          <h2>Pas encore de mentor</h2>
+          <p>Consultez les mentors disponibles de votre filière et envoyez une demande.</p>
+          <a class="mobile-binome-primary" href="<?= htmlspecialchars($base) ?>/binomes?tab=candidats">Trouver un mentor</a>
         </div>
       <?php endif; ?>
 
     <!-- CONTENU ONGLET 2 (1ÈRE ANNÉE) : CANDIDATS MENTORS -->
     <?php elseif ($isFirstYear && $activeTab === 'candidats'): ?>
       <?php if (empty($candidates)): ?>
-        <div style="padding:2.5rem 1rem; text-align:center; background:#ffffff; border-radius:16px; border:1px solid #e2e8f0; color:#94a3b8;">
-          <p style="margin:0; font-size:0.85rem;">Aucun mentor disponible pour le moment dans votre filière.</p>
+        <div class="mobile-binome-empty">
+          <span class="material-symbols-outlined">person_search</span>
+          <h2>Aucun mentor disponible</h2>
+          <p>Nous n’avons pas trouvé de mentor avec des places disponibles dans votre filière pour le moment.</p>
+        </div>
+      <?php else: ?>
+        <div class="mobile-binome-list">
+          <?php foreach ($candidates as $cand):
+            $candId = (int)$cand['id'];
+            $candName = trim($cand['prenom'] . ' ' . $cand['nom']);
+            $mentorCount = (int)($cand['mentor_count'] ?? 0);
+          ?>
+            <article class="mobile-binome-card mobile-post-card">
+              <div class="mobile-binome-card-head">
+                <div class="mobile-binome-person">
+                  <?= renderAvatar($cand['prenom'], $cand['nom'], (string)($cand['avatar_url'] ?? null), 48) ?>
+                  <div>
+                    <div class="mobile-binome-name">
+                      <strong><?= htmlspecialchars($candName) ?></strong>
+                      <?= renderUserBadges(getUserBadges($cand), 2) ?>
+                    </div>
+                    <span class="mobile-binome-subtitle"><?= htmlspecialchars((string)($cand['filiere'] ?? '')) ?> · <?= (int)($cand['annee'] ?? 2) ?>e année</span>
+                  </div>
+                </div>
+                <span class="mobile-binome-capacity"><span class="material-symbols-outlined">group</span><?= $mentorCount ?>/3</span>
+              </div>
+              <p class="mobile-binome-description">Mentor étudiant disponible pour vous accompagner dans votre parcours au sein de la filière.</p>
+              <div class="mobile-binome-actions">
+                <form method="post" action="<?= htmlspecialchars($base) ?>/binomes/action">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                  <input type="hidden" name="mentor_id" value="<?= $candId ?>">
+                  <input type="hidden" name="action" value="send">
+                  <input type="hidden" name="return_url" value="binomage?tab=candidats">
+                  <button class="mobile-binome-primary" type="submit">
+                    <span class="material-symbols-outlined">person_add</span> Proposer un binôme
+                  </button>
+                </form>
+                <a class="mobile-binome-secondary" href="<?= htmlspecialchars($base) ?>/profile?id=<?= $candId ?>">Voir le profil</a>
+              </div>
+            </article>
+          <?php endforeach; ?>
         </div>
       <?php endif; ?>
 
-      <div style="display:flex; flex-direction:column; gap:0.75rem;">
-        <?php foreach ($candidates as $cand):
-          $candId = (int)$cand['id'];
-          $candName = trim($cand['prenom'] . ' ' . $cand['nom']);
-        ?>
-          <div class="mobile-post-card" style="padding:0.95rem 1rem;">
-            <div style="display:flex; align-items:center; gap:0.65rem; margin-bottom:0.6rem;">
-              <?= renderAvatar($cand['prenom'], $cand['nom'], (string)($cand['avatar_url'] ?? null), 42) ?>
-              <div>
-                <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                  <strong style="font-size:0.9rem; color:var(--community-text, #0f172a);"><?= htmlspecialchars($candName) ?></strong>
-                  <?= renderUserBadges(getUserBadges($cand), 2) ?>
+    <!-- Demandes envoyées par un étudiant de première année -->
+    <?php elseif ($isFirstYear && $activeTab === 'demandes'): ?>
+      <?php if (empty($outgoingRequests)): ?>
+        <div class="mobile-binome-empty">
+          <span class="material-symbols-outlined">outgoing_mail</span>
+          <h2>Aucune demande en cours</h2>
+          <p>Les demandes envoyées aux mentors apparaîtront ici.</p>
+        </div>
+      <?php else: ?>
+        <div class="mobile-binome-list">
+          <?php foreach ($outgoingRequests as $request): ?>
+            <article class="mobile-binome-card mobile-post-card">
+              <div class="mobile-binome-person">
+                <?= renderAvatar($request['mentor_prenom'], $request['mentor_nom'], (string)($request['mentor_avatar'] ?? null), 44) ?>
+                <div>
+                  <div class="mobile-binome-name"><strong><?= htmlspecialchars($request['mentor_prenom'] . ' ' . $request['mentor_nom']) ?></strong></div>
+                  <span class="mobile-binome-subtitle"><?= htmlspecialchars((string)($request['filiere'] ?? '')) ?> · <?= (int)($request['mentor_annee'] ?? 2) ?>e année</span>
                 </div>
-                <span style="font-size:0.75rem; color:#64748b;"><?= htmlspecialchars((string)($cand['filiere'] ?? '')) ?> · 2ème année</span>
               </div>
-            </div>
-            <form method="post" action="<?= htmlspecialchars($base) ?>/binomes/action" style="margin:0;">
-              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-              <input type="hidden" name="mentor_id" value="<?= $candId ?>">
-              <input type="hidden" name="action" value="request">
-              <button type="submit" style="width:100%; padding:0.55rem; border-radius:8px; border:none; background:#00685f; color:#fff; font-weight:700; font-size:0.82rem; cursor:pointer;">
-                Demander comme mentor
-              </button>
-            </form>
-          </div>
-        <?php endforeach; ?>
-      </div>
+              <?php if (!empty($request['message_demande'])): ?>
+                <p class="mobile-binome-description"><?= htmlspecialchars((string)$request['message_demande']) ?></p>
+              <?php endif; ?>
+              <div class="mobile-binome-request-status"><span class="material-symbols-outlined">schedule</span> En attente de réponse</div>
+              <form method="post" action="<?= htmlspecialchars($base) ?>/binomes/action">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="relation_id" value="<?= (int)$request['id'] ?>">
+                <input type="hidden" name="action" value="cancel">
+                <input type="hidden" name="return_url" value="binomage?tab=demandes">
+                <button class="mobile-binome-secondary mobile-binome-cancel" type="submit">Annuler la demande</button>
+              </form>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
 
     <!-- CONTENU ONGLET 1 (2ÈME ANNÉE) : MES MENTORÉS -->
     <?php elseif (!$isFirstYear && $activeTab === 'mentores'): ?>
       <?php if (empty($mentees)): ?>
-        <div style="padding:2.5rem 1rem; text-align:center; background:#ffffff; border-radius:16px; border:1px solid #e2e8f0; color:#94a3b8;">
-          <span class="material-symbols-outlined" style="font-size:38px; color:#0d9488; margin-bottom:0.5rem;">group</span>
-          <p style="margin:0 0 0.25rem; font-weight:700; color:#475569;">Aucun mentoré actuellement</p>
-          <span style="font-size:0.82rem;">Vous pouvez accompagner jusqu'à 3 étudiants de 1ère année.</span>
+        <div class="mobile-binome-empty">
+          <span class="material-symbols-outlined">group</span>
+          <h2>Aucun mentoré pour le moment</h2>
+          <p>Vous pouvez accompagner jusqu’à trois étudiants de première année.</p>
         </div>
-      <?php endif; ?>
-
-      <div style="display:flex; flex-direction:column; gap:0.75rem;">
-        <?php foreach ($mentees as $m):
-          $mId = (int)$m['mentore_id'];
-          $mName = trim($m['mentore_prenom'] . ' ' . $m['mentore_nom']);
-        ?>
-          <div class="mobile-post-card" style="padding:0.95rem 1rem;">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.6rem;">
-              <div style="display:flex; align-items:center; gap:0.65rem;">
-                <?= renderAvatar($m['mentore_prenom'], $m['mentore_nom'], (string)($m['mentore_avatar'] ?? null), 42) ?>
+      <?php else: ?>
+        <div class="mobile-binome-list">
+          <?php foreach ($mentees as $m):
+            $mId = (int)$m['mentore_id'];
+            $mName = trim($m['mentore_prenom'] . ' ' . $m['mentore_nom']);
+          ?>
+            <article class="mobile-binome-card mobile-post-card">
+              <div class="mobile-binome-person">
+                <?= renderAvatar($m['mentore_prenom'], $m['mentore_nom'], (string)($m['mentore_avatar'] ?? null), 48) ?>
                 <div>
-                  <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                    <strong style="font-size:0.9rem; color:var(--community-text, #0f172a);"><?= htmlspecialchars($mName) ?></strong>
+                  <div class="mobile-binome-name">
+                    <strong><?= htmlspecialchars($mName) ?></strong>
                     <?= renderUserBadges([['code' => 'mentore', 'label' => 'Mentoré', 'icon' => 'group', 'class' => 'badge-mentore', 'priority' => 1]], 1) ?>
                   </div>
-                  <span style="font-size:0.75rem; color:#64748b;">1ère année · <?= htmlspecialchars((string)($m['filiere'] ?? '')) ?></span>
+                  <span class="mobile-binome-subtitle">1re année · <?= htmlspecialchars((string)($m['filiere'] ?? '')) ?></span>
                 </div>
               </div>
-              <a href="<?= htmlspecialchars($base) ?>/messages?user=<?= $mId ?>" class="mobile-icon-btn" style="width:36px; height:36px; background:#00685f; color:#fff;" aria-label="Message">
-                <span class="material-symbols-outlined" style="font-size:18px;">chat</span>
-              </a>
-            </div>
-          </div>
-        <?php endforeach; ?>
-      </div>
-
-    <!-- CONTENU ONGLET 2 (2ÈME ANNÉE) : DEMANDES REÇUES -->
-    <?php else: ?>
-      <?php if (empty($pendingRequests)): ?>
-        <div style="padding:2.5rem 1rem; text-align:center; background:#ffffff; border-radius:16px; border:1px solid #e2e8f0; color:#94a3b8;">
-          <p style="margin:0; font-size:0.85rem;">Aucune demande de mentorat en attente.</p>
+              <div class="mobile-binome-actions">
+                <a class="mobile-binome-primary" href="<?= htmlspecialchars($base) ?>/messages?user=<?= $mId ?>">
+                  <span class="material-symbols-outlined">chat</span> Contacter
+                </a>
+                <a class="mobile-binome-secondary" href="<?= htmlspecialchars($base) ?>/profile?id=<?= $mId ?>">Voir le profil</a>
+              </div>
+            </article>
+          <?php endforeach; ?>
         </div>
       <?php endif; ?>
 
-      <div style="display:flex; flex-direction:column; gap:0.75rem;">
-        <?php foreach ($pendingRequests as $p):
-          $pId = (int)$p['id'];
-          $pName = trim($p['prenom'] . ' ' . $p['nom']);
-        ?>
-          <div class="mobile-post-card" style="padding:0.95rem 1rem;">
-            <div style="display:flex; align-items:center; gap:0.65rem; margin-bottom:0.75rem;">
-              <?= renderAvatar($p['prenom'], $p['nom'], (string)($p['avatar_url'] ?? null), 40) ?>
-              <div>
-                <strong style="font-size:0.9rem; color:var(--community-text, #0f172a); display:block;"><?= htmlspecialchars($pName) ?></strong>
-                <span style="font-size:0.75rem; color:#64748b;">1ère année · <?= htmlspecialchars((string)($p['filiere'] ?? '')) ?></span>
+    <!-- CONTENU ONGLET 2 (2ÈME ANNÉE) : DEMANDES REÇUES -->
+    <?php elseif (!$isFirstYear && $activeTab === 'demandes'): ?>
+      <?php if (empty($pendingRequests)): ?>
+        <div class="mobile-binome-empty">
+          <span class="material-symbols-outlined">inbox</span>
+          <h2>Aucune demande en attente</h2>
+          <p>Les nouvelles demandes de mentorat apparaîtront ici.</p>
+        </div>
+      <?php else: ?>
+        <div class="mobile-binome-list">
+          <?php foreach ($pendingRequests as $p):
+            $pId = (int)$p['id'];
+            $pName = trim($p['mentore_prenom'] . ' ' . $p['mentore_nom']);
+            $returnTab = 'binomage?tab=demandes';
+          ?>
+            <article class="mobile-binome-card mobile-post-card">
+              <div class="mobile-binome-person">
+                <?= renderAvatar($p['mentore_prenom'], $p['mentore_nom'], (string)($p['mentore_avatar'] ?? null), 44) ?>
+                <div>
+                  <div class="mobile-binome-name"><strong><?= htmlspecialchars($pName) ?></strong></div>
+                  <span class="mobile-binome-subtitle">1re année · <?= htmlspecialchars((string)($p['filiere'] ?? '')) ?></span>
+                </div>
               </div>
-            </div>
-            <div style="display:flex; gap:0.5rem;">
-              <form method="post" action="<?= htmlspecialchars($base) ?>/binomes/action" style="flex:1; margin:0;">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="binomage_id" value="<?= $pId ?>">
-                <input type="hidden" name="action" value="accept">
-                <button type="submit" style="width:100%; padding:0.5rem; border-radius:8px; border:none; background:#00685f; color:#fff; font-weight:700; font-size:0.82rem; cursor:pointer;">Accepter</button>
-              </form>
-              <form method="post" action="<?= htmlspecialchars($base) ?>/binomes/action" style="flex:1; margin:0;">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="binomage_id" value="<?= $pId ?>">
-                <input type="hidden" name="action" value="refuse">
-                <button type="submit" style="width:100%; padding:0.5rem; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#dc2626; font-weight:600; font-size:0.82rem; cursor:pointer;">Décliner</button>
-              </form>
-            </div>
-          </div>
-        <?php endforeach; ?>
+              <?php if (!empty($p['message_demande'])): ?>
+                <p class="mobile-binome-description"><?= htmlspecialchars((string)$p['message_demande']) ?></p>
+              <?php endif; ?>
+              <div class="mobile-binome-actions">
+                <?php foreach (['accept' => 'Accepter', 'refuse' => 'Décliner'] as $action => $label): ?>
+                  <form method="post" action="<?= htmlspecialchars($base) ?>/binomes/action">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="relation_id" value="<?= $pId ?>">
+                    <input type="hidden" name="action" value="<?= $action ?>">
+                    <input type="hidden" name="return_url" value="<?= $returnTab ?>">
+                    <button class="<?= $action === 'accept' ? 'mobile-binome-primary' : 'mobile-binome-secondary' ?>" type="submit"><?= $label ?></button>
+                  </form>
+                <?php endforeach; ?>
+              </div>
+            </article>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
+
+    <?php else: ?>
+      <div class="mobile-binome-empty">
+        <span class="material-symbols-outlined">school</span>
+        <h2>Cette section est indisponible</h2>
+        <p>Choisissez une section de binômage pour continuer.</p>
       </div>
     <?php endif; ?>
   </main>

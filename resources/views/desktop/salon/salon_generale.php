@@ -37,6 +37,7 @@ $savedAttachments = is_array($savedAttachments ?? null) ? $savedAttachments : []
 $activeTags = is_array($activeTags ?? null) ? $activeTags : [];
 $popularPosts = is_array($popularPosts ?? null) ? $popularPosts : [];
 $onlineUsers = is_array($onlineUsers ?? null) ? $onlineUsers : [];
+$allZones = is_array($allZones ?? null) ? $allZones : [];
 $unreadCount = max(0, (int)($unreadCount ?? 0));
 $flashSuccess = is_string($flashSuccess ?? null) ? $flashSuccess : '';
 $flashError = is_string($flashError ?? null) ? $flashError : '';
@@ -336,11 +337,22 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             <?php if ($selectedZone !== null): ?>
               <div class="campus-zone-actions-bar" style="margin-top:0.75rem; display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
                 <?php if ($isZoneMember): ?>
-                  <?php if ($zoneUserRole === 'admin_zone' || in_array($userRole, ['administrateur', 'admin'], true)): ?>
-                    <button type="button" class="campus-btn-outline" data-open-invite-zone-modal data-zone-id="<?= (int)$selectedZone['id'] ?>" data-zone-name="<?= htmlspecialchars($selectedZone['nom']) ?>" style="background:rgba(0, 104, 95, 0.08); border:1px solid #00685f; color:#00685f; font-size:0.8rem; font-weight:700; padding:5px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                      <span class="material-symbols-outlined" style="font-size:16px;">person_add</span>
-                      <span>Inviter des membres</span>
+                  <?php if ($canManageSelectedZone): ?>
+                    <a href="<?= htmlspecialchars(url('zones/manage?zone_id=' . (int)$selectedZone['id']), ENT_QUOTES, 'UTF-8') ?>" class="campus-btn-outline" style="background:rgba(0, 104, 95, 0.08); border:1px solid #00685f; color:#00685f; font-size:0.8rem; font-weight:700; padding:5px 12px; border-radius:8px; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                      <span class="material-symbols-outlined" style="font-size:16px;">settings</span>
+                      <span>Gérer cette zone</span>
+                    </a>
+                  <?php endif; ?>
+                  <button type="button" class="campus-btn-outline" data-open-invite-zone-modal data-zone-id="<?= (int)$selectedZone['id'] ?>" data-zone-name="<?= htmlspecialchars($selectedZone['nom'], ENT_QUOTES, 'UTF-8') ?>" style="background:rgba(0, 104, 95, 0.08); border:1px solid #00685f; color:#00685f; font-size:0.8rem; font-weight:700; padding:5px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                    <span class="material-symbols-outlined" style="font-size:16px;">person_add</span>
+                    <span>Inviter des membres</span>
+                  </button>
+                  <?php if ($zoneInviteUrl !== ''): ?>
+                    <button type="button" class="campus-btn-outline" data-copy-zone-link="<?= htmlspecialchars($zoneInviteUrl, ENT_QUOTES, 'UTF-8') ?>" style="background:#fff; border:1px solid #cbd5e1; color:#475569; font-size:0.8rem; font-weight:700; padding:5px 12px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                      <span class="material-symbols-outlined" style="font-size:16px;">link</span>
+                      <span>Copier le lien</span>
                     </button>
+                    <span data-zone-link-copy-status role="status" style="font-size:0.75rem;color:#00685f;"></span>
                   <?php endif; ?>
                   
                   <?php if (($selectedZone['type_zone'] ?? '') !== 'filiere'): ?>
@@ -357,16 +369,25 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                   <?php if (($selectedZone['visibilite'] ?? 'public') === 'public'): ?>
                     <form method="post" action="<?= $base ?>/zone/join" style="margin:0; display:inline;">
                       <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                       <button type="submit" style="background:#00685f; color:#ffffff; border:none; font-size:0.85rem; font-weight:700; padding:6px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 3px 10px rgba(0, 104, 95, 0.25);">
                         <span class="material-symbols-outlined" style="font-size:18px;">group_add</span>
                         <span>Rejoindre la zone</span>
                       </button>
                     </form>
                   <?php else: ?>
-                    <span style="font-size:0.82rem; color:#dc2626; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
-                      <span class="material-symbols-outlined" style="font-size:16px;">lock</span>
-                      <span>Zone privée · Accès restreint sur invitation</span>
-                    </span>
+                    <?php if (($zoneJoinRequestStatus ?? null) === 'en_attente'): ?>
+                      <span style="font-size:0.82rem; color:#a15c08; font-weight:700;">Demande envoyée · En attente de validation</span>
+                    <?php else: ?>
+                      <form method="post" action="<?= $base ?>/zone/join" style="margin:0; display:inline;">
+                        <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <button type="submit" style="background:#00685f; color:#ffffff; border:none; font-size:0.85rem; font-weight:700; padding:6px 14px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                          <span class="material-symbols-outlined" style="font-size:18px;">lock_open</span>
+                          <span>Demander à rejoindre</span>
+                        </button>
+                      </form>
+                    <?php endif; ?>
                   <?php endif; ?>
                 <?php endif; ?>
               </div>
@@ -403,35 +424,43 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               <span class="campus-widget-label">Filtres du flux</span>
             </div>
             <nav class="campus-filter-nav">
-              <a href="<?= $base ?>/salon?view=latest" class="campus-filter-item <?= $feedView === 'latest' && !$filterType ? 'is-active' : '' ?>">
+              <?php
+                $filterZoneParam = $selectedZone !== null ? '&zone=' . (int)$selectedZone['id'] : '';
+                $latestUrl = $base . '/salon?view=latest' . $filterZoneParam;
+                $popularUrl = $base . '/salon?view=popular' . $filterZoneParam;
+                $annonceUrl = $base . '/salon?type=annonce' . $filterZoneParam;
+                $sondageUrl = $base . '/salon?type=sondage' . $filterZoneParam;
+                $documentsUrl = $base . '/salon?view=documents' . $filterZoneParam;
+              ?>
+              <a href="<?= $latestUrl ?>" class="campus-filter-item <?= $feedView === 'latest' && !$filterType ? 'is-active' : '' ?>">
                 <div class="campus-filter-title">
                   <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
                   <span>Pour toi</span>
                 </div>
                 <span class="campus-filter-tag">IA</span>
               </a>
-              <a href="<?= $base ?>/salon?view=popular" class="campus-filter-item <?= $feedView === 'popular' ? 'is-active' : '' ?>">
+              <a href="<?= $popularUrl ?>" class="campus-filter-item <?= $feedView === 'popular' && !$filterType ? 'is-active' : '' ?>">
                 <div class="campus-filter-title">
                   <span class="material-symbols-outlined">local_fire_department</span>
                   <span>Populaires</span>
                 </div>
                 <span class="campus-filter-sub">24h</span>
               </a>
-              <a href="<?= $base ?>/salon?type=annonce" class="campus-filter-item <?= $filterType === 'annonce' ? 'is-active' : '' ?>">
+              <a href="<?= $annonceUrl ?>" class="campus-filter-item <?= $filterType === 'annonce' ? 'is-active' : '' ?>">
                 <div class="campus-filter-title">
                   <span class="material-symbols-outlined icon-amber">campaign</span>
                   <span>Annonces officielles</span>
                 </div>
                 <span class="campus-dot-indicator amber"></span>
               </a>
-              <a href="<?= $base ?>/salon?type=sondage" class="campus-filter-item <?= $filterType === 'sondage' ? 'is-active' : '' ?>">
+              <a href="<?= $sondageUrl ?>" class="campus-filter-item <?= $filterType === 'sondage' ? 'is-active' : '' ?>">
                 <div class="campus-filter-title">
                   <span class="material-symbols-outlined icon-tertiary">how_to_vote</span>
                   <span>Sondages actifs</span>
                 </div>
                 <span class="campus-filter-badge">Actif</span>
               </a>
-              <a href="<?= $base ?>/salon?view=documents" class="campus-filter-item <?= $feedView === 'documents' ? 'is-active' : '' ?>">
+              <a href="<?= $documentsUrl ?>" class="campus-filter-item <?= $feedView === 'documents' ? 'is-active' : '' ?>">
                 <div class="campus-filter-title">
                   <span class="material-symbols-outlined">picture_as_pdf</span>
                   <span>Documents & Cours</span>
@@ -440,19 +469,19 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             </nav>
           </div>
 
-          <!-- Carte 2 : Sujets brûlants (Hashtags) -->
+          <!-- Carte 2 : Sujets pertinents (Hashtags) -->
           <div class="campus-widget-card">
             <div class="campus-widget-header-row">
-              <span class="campus-widget-label">Sujets brûlants</span>
+              <span class="campus-widget-label">Sujets pertinents</span>
               <span class="material-symbols-outlined icon-amber">trending_up</span>
             </div>
             <div class="campus-tags-list">
               <?php if (!empty($activeTags)): ?>
-                <?php foreach (array_slice($activeTags, 0, 5) as $tag): ?>
-                  <a href="<?= $base ?>/salon?tag=<?= (int)$tag['id'] ?>" class="campus-tag-item">
+                <?php foreach (array_slice($activeTags, 0, 6) as $tag): ?>
+                  <a href="<?= $base ?>/salon?tag=<?= (int)$tag['id'] ?><?= $filterZoneParam ?>" class="campus-tag-item <?= !empty($selectedTag) && (int)$selectedTag['id'] === (int)$tag['id'] ? 'is-active' : '' ?>">
                     <div class="campus-tag-top">
                       <span class="campus-tag-name">#<?= htmlspecialchars($tag['nom']) ?></span>
-                      <span class="campus-tag-count"><?= (int)($tag['publications_count'] ?? 0) ?> posts</span>
+                      <span class="campus-tag-count"><?= max(1, (int)($tag['publications_count'] ?? 0)) ?> posts</span>
                     </div>
                     <span class="campus-tag-desc">Discussions & partages actifs</span>
                   </a>
@@ -460,7 +489,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               <?php else: ?>
                 <div class="campus-tag-empty">
                   <span class="material-symbols-outlined">tag</span>
-                  <p>Aucun sujet brûlant pour le moment</p>
+                  <p>Aucun sujet pertinent pour le moment</p>
                 </div>
               <?php endif; ?>
             </div>
@@ -512,8 +541,19 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             </div>
             <h2 style="font-size:1.35rem; font-weight:800; color:#0f172a; margin-bottom:0.5rem;">Cette zone est privée</h2>
             <p style="color:#64748b; max-width:440px; margin:0 auto 1.5rem; line-height:1.5;">
-              L'accès aux publications, documents et discussions de ce salon est strictement réservé aux membres invités par les administrateurs de la zone.
+              Envoyez une demande d’accès. Un administrateur de la zone devra l’approuver avant que vous puissiez voir les publications et discussions.
             </p>
+            <?php if (($zoneJoinRequestStatus ?? null) === 'en_attente'): ?>
+              <p role="status" style="color:#a15c08;font-weight:700;">Votre demande est en attente de validation.</p>
+            <?php else: ?>
+              <form method="post" action="<?= $base ?>/zone/join" style="margin:0 0 1.25rem;">
+                <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <button type="submit" class="campus-btn-primary" style="display:inline-flex;align-items:center;gap:6px;padding:.65rem 1.25rem;border:0;border-radius:10px;background:#00685f;color:#fff;font-weight:700;cursor:pointer;">
+                  Demander à rejoindre
+                </button>
+              </form>
+            <?php endif; ?>
             <a href="<?= $base ?>/salon" class="campus-btn-primary" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none; padding:0.65rem 1.25rem; border-radius:10px; background:#00685f; color:#ffffff; font-weight:700;">
               <span class="material-symbols-outlined">arrow_back</span>
               <span>Retour au Salon Général</span>
@@ -533,6 +573,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               </div>
               <form method="post" action="<?= $base ?>/zone/join" style="margin:0;">
                 <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <button type="submit" style="background:#00685f; color:#ffffff; border:none; font-size:0.88rem; font-weight:700; padding:0.6rem 1.25rem; border-radius:10px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 3px 10px rgba(0, 104, 95, 0.25);">
                   <span class="material-symbols-outlined" style="font-size:18px;">add</span>
                   <span>Rejoindre la zone</span>
@@ -712,6 +753,20 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               <?php endif; ?>
             <?php endif; ?>
 
+            <!-- Bannière de filtre actif par sujet / tag -->
+            <?php if (!empty($selectedTag)): ?>
+              <div class="campus-active-filter-banner" style="background:rgba(0, 104, 95, 0.08); border:1px solid rgba(0, 104, 95, 0.25); border-radius:12px; padding:0.75rem 1rem; margin-bottom:1.25rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="material-symbols-outlined" style="color:#00685f; font-size:20px;">tag</span>
+                  <span style="font-weight:700; color:#00685f; font-size:0.925rem;">Filtré par sujet : #<?= htmlspecialchars($selectedTag['nom']) ?></span>
+                </div>
+                <a href="<?= $base ?>/salon<?= $selectedZone !== null ? '?zone=' . (int)$selectedZone['id'] : '' ?>" style="color:#ef4444; font-size:0.85rem; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:6px; background:rgba(239, 68, 68, 0.08);">
+                  <span class="material-symbols-outlined" style="font-size:16px;">close</span>
+                  <span>Effacer le filtre</span>
+                </a>
+              </div>
+            <?php endif; ?>
+
             <!-- Message si aucune publication -->
             <?php if ($feedView !== 'documents' && empty($feedPosts) && empty($savedAttachments)): ?>
               <div class="campus-empty-card">
@@ -740,7 +795,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
               $codeText = $hasCodeBlock ? trim($codeMatches[2]) : '';
               $cleanContent = $hasCodeBlock ? preg_replace('/```([a-zA-Z0-9]*)\n?(.*?)```/s', '', $content) : $content;
             ?>
-              <article class="campus-post-card <?= $post['statut'] === 'epingle' ? 'is-pinned-card' : '' ?>" id="publication-<?= $postId ?>" data-publication-card="<?= $postId ?>" data-live-publication-id="<?= $postId ?>" data-post-type="<?= htmlspecialchars($postType) ?>" data-publication-id="<?= $postId ?>">
+              <article class="campus-post-card <?= ($post['statut'] === 'epingle' || !empty($post['est_epingle'])) ? 'is-pinned-card' : '' ?>" id="publication-<?= $postId ?>" data-publication-card="<?= $postId ?>" data-live-publication-id="<?= $postId ?>" data-post-type="<?= htmlspecialchars($postType) ?>" data-publication-id="<?= $postId ?>">
                 
                 <!-- En-tête de la publication -->
                 <div class="campus-post-header">
@@ -750,7 +805,7 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
                       <div class="campus-author-name-line">
                         <strong class="campus-author-name"><?= htmlspecialchars($authorName) ?></strong>
                         <?= renderUserBadges(getUserBadges($post), 2) ?>
-                        <?php if ($post['statut'] === 'epingle'): ?>
+                        <?php if ($post['statut'] === 'epingle' || !empty($post['est_epingle'])): ?>
                           <span class="campus-status-pill pinned">📌 Épinglée</span>
                         <?php endif; ?>
                         <?php if ($post['statut'] === 'resolu'): ?>
@@ -1142,16 +1197,22 @@ $sessionAvatarUrl = !empty($_SESSION['user_avatar'])
             </div>
             <div class="campus-recommended-zones">
               <?php if (!empty($allZones)): ?>
-                <?php foreach (array_slice($allZones, 0, 3) as $zone): ?>
+                <?php foreach (array_slice($allZones, 0, 4) as $recZone): ?>
                   <div class="campus-recommend-box">
                     <div class="campus-recommend-info">
-                      <strong><?= htmlspecialchars($zone['nom'] ?? $zone['name'] ?? 'Zone') ?></strong>
-                      <span><?= (int)($zone['members_count'] ?? 0) ?> membres</span>
+                      <a href="<?= $base ?>/salon?zone=<?= (int)($recZone['id'] ?? 0) ?>" style="color:inherit;text-decoration:none;" title="Voir le salon de cette zone">
+                        <strong><?= htmlspecialchars($recZone['nom'] ?? $recZone['name'] ?? 'Zone') ?></strong>
+                      </a>
+                      <span><?= (int)($recZone['members_count'] ?? $recZone['membres_count'] ?? 0) ?> membres</span>
                     </div>
-                    <a href="<?= $base ?>/salon?zone=<?= (int)($zone['id'] ?? 0) ?>" class="campus-join-btn">
-                      <span class="material-symbols-outlined">group_add</span>
-                      <span>Rejoindre la zone</span>
-                    </a>
+                    <form action="<?= $base ?>/zone/join" method="post" style="margin:0;">
+                      <input type="hidden" name="zone_id" value="<?= (int)($recZone['id'] ?? 0) ?>">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                      <button type="submit" class="campus-join-btn" title="Rejoindre directement cette zone">
+                        <span class="material-symbols-outlined">group_add</span>
+                        <span>Rejoindre</span>
+                      </button>
+                    </form>
                   </div>
                 <?php endforeach; ?>
               <?php else: ?>

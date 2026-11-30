@@ -34,6 +34,11 @@
   const duration = 8000;
 
   let currentProgressFill = null;
+  let progressStartedAt = 0;
+  let progressElapsed = 0;
+  let isPaused = false;
+  let pausedByVisibility = false;
+  let touchStartX = 0;
 
   function stopProgress() {
     window.clearTimeout(timer);
@@ -44,16 +49,25 @@
 
   function startProgress() {
     stopProgress();
-    const started = performance.now();
+    isPaused = false;
+    progressStartedAt = performance.now() - progressElapsed;
+    const pauseButton = document.getElementById('btn-toggle-play');
+    const pauseIcon = document.getElementById('play-pause-icon');
+    if (pauseButton) {
+      pauseButton.setAttribute('aria-label', 'Mettre en pause la story');
+      pauseButton.setAttribute('aria-pressed', 'false');
+    }
+    if (pauseIcon) pauseIcon.textContent = 'pause';
     const tick = (now) => {
-      const percent = Math.min(100, ((now - started) / duration) * 100);
+      const elapsed = Math.min(duration, now - progressStartedAt);
+      const percent = (elapsed / duration) * 100;
       if (currentProgressFill) {
         currentProgressFill.style.width = `${percent}%`;
       }
       if (percent < 100) animationFrame = window.requestAnimationFrame(tick);
     };
     animationFrame = window.requestAnimationFrame(tick);
-    timer = window.setTimeout(nextStory, duration);
+    timer = window.setTimeout(nextStory, Math.max(0, duration - progressElapsed));
   }
 
   async function sendForm(path, values) {
@@ -92,6 +106,8 @@
     const story = currentStory();
     if (!entry || !story) return closeViewer();
 
+    progressElapsed = 0;
+    isPaused = false;
     const stories = entry.group.stories || [];
     const totalStories = stories.length;
 
@@ -135,11 +151,16 @@
     }
 
     content.replaceChildren();
-    viewersList.hidden = true;
-    viewersList.replaceChildren();
-    viewButton.hidden = !entry.group.is_owner;
-    viewButton.textContent = `${story.views} vue${story.views === 1 ? '' : 's'} · voir les personnes`;
-    deleteButton.hidden = !entry.group.is_owner;
+    content.classList.toggle('has-image', Boolean(story.image_url));
+    if (viewersList) {
+      viewersList.hidden = true;
+      viewersList.replaceChildren();
+    }
+    if (viewButton) {
+      viewButton.hidden = !entry.group.is_owner;
+      viewButton.textContent = `${story.views} vue${story.views === 1 ? '' : 's'} · voir les personnes`;
+    }
+    if (deleteButton) deleteButton.hidden = !entry.group.is_owner;
 
     if (story.image_url) {
       const image = new Image();
@@ -166,7 +187,29 @@
 
   function closeViewer() {
     stopProgress();
+    progressElapsed = 0;
+    isPaused = false;
+    pausedByVisibility = false;
     if (viewer.open) viewer.close();
+  }
+
+  function toggleProgress() {
+    if (!viewer.open) return;
+    const pauseButton = document.getElementById('btn-toggle-play');
+    const pauseIcon = document.getElementById('play-pause-icon');
+    if (!isPaused) {
+      progressElapsed = Math.min(duration, performance.now() - progressStartedAt);
+      stopProgress();
+      isPaused = true;
+      pausedByVisibility = false;
+      if (pauseButton) {
+        pauseButton.setAttribute('aria-label', 'Reprendre la story');
+        pauseButton.setAttribute('aria-pressed', 'true');
+      }
+      if (pauseIcon) pauseIcon.textContent = 'play_arrow';
+      return;
+    }
+    startProgress();
   }
 
   function nextStory() {
@@ -213,9 +256,10 @@
   });
   document.getElementById('storyNext')?.addEventListener('click', nextStory);
   document.getElementById('storyPrevious')?.addEventListener('click', previousStory);
-  viewButton.addEventListener('click', async () => {
+  document.getElementById('btn-toggle-play')?.addEventListener('click', toggleProgress);
+  viewButton?.addEventListener('click', async () => {
     const story = currentStory();
-    if (!story) return;
+    if (!story || !viewersList) return;
     viewButton.disabled = true;
     try {
       const response = await fetch(`${baseUrl}/stories/viewers?id=${encodeURIComponent(story.id)}`, {
@@ -242,7 +286,7 @@
       viewButton.disabled = false;
     }
   });
-  deleteButton.addEventListener('click', async () => {
+  deleteButton?.addEventListener('click', async () => {
     const story = currentStory();
     if (!story || !window.confirm('Supprimer cette story ?')) return;
     deleteButton.disabled = true;
@@ -258,6 +302,26 @@
     if (event.target === viewer) closeViewer();
   });
   viewer.addEventListener('close', stopProgress);
+  content.addEventListener('touchstart', (event) => {
+    touchStartX = event.changedTouches[0]?.clientX || 0;
+  }, { passive: true });
+  content.addEventListener('touchend', (event) => {
+    const endX = event.changedTouches[0]?.clientX || 0;
+    const deltaX = endX - touchStartX;
+    if (Math.abs(deltaX) < 48) return;
+    if (deltaX < 0) nextStory();
+    else previousStory();
+  }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!viewer.open) return;
+    if (document.hidden && !isPaused) {
+      toggleProgress();
+      pausedByVisibility = true;
+    } else if (!document.hidden && pausedByVisibility) {
+      pausedByVisibility = false;
+      if (isPaused) toggleProgress();
+    }
+  });
   document.addEventListener('keydown', (event) => {
     if (!viewer.open) return;
     if (event.key === 'ArrowRight') nextStory();

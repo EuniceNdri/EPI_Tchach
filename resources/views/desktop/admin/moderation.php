@@ -2,6 +2,8 @@
 $activeAdminPage = 'moderation';
 $base = isset($baseUrl) ? $baseUrl : '';
 $asset = isset($assetBase) ? $assetBase : (isset($baseUrl) ? $baseUrl . '/public/assets' : '/public/assets');
+$moderationPath = !empty($isAdministrator) ? '/admin/moderation' : '/moderation';
+$dashboardPath = !empty($isAdministrator) ? '/admin/dashboard' : '/dashboard';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -136,7 +138,7 @@ $asset = isset($assetBase) ? $assetBase : (isset($baseUrl) ? $baseUrl . '/public
           <span id="reportCounterBadge" style="font-size:0.875rem; color:var(--admin-primary); font-weight:700; background:var(--admin-primary-container); padding:0.35rem 0.75rem; border-radius:var(--radius-full);">
             <?= count($reports ?? []) ?> signalement(s) actif(s)
           </span>
-          <a href="<?= $base ?>/admin/dashboard" class="btn-table-action">Tableau de Bord</a>
+          <a href="<?= $base . $dashboardPath ?>" class="btn-table-action">Tableau de Bord</a>
         </div>
       </header>
 
@@ -149,16 +151,16 @@ $asset = isset($assetBase) ? $assetBase : (isset($baseUrl) ? $baseUrl . '/public
               $currentStatut = $_GET['statut'] ?? 'en_attente'; 
               $currentZoneId = (int)($_GET['zone_id'] ?? 0);
             ?>
-            <a href="<?= $base ?>/admin/moderation?statut=en_attente<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= ($currentStatut === 'en_attente' || $currentStatut === '') ? 'is-active' : '' ?>">
+            <a href="<?= $base . $moderationPath ?>?statut=en_attente<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= ($currentStatut === 'en_attente' || $currentStatut === '') ? 'is-active' : '' ?>">
               ⏳ En attente
             </a>
-            <a href="<?= $base ?>/admin/moderation?statut=traite<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= $currentStatut === 'traite' ? 'is-active' : '' ?>">
+            <a href="<?= $base . $moderationPath ?>?statut=traite<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= $currentStatut === 'traite' ? 'is-active' : '' ?>">
               ✓ Traités
             </a>
-            <a href="<?= $base ?>/admin/moderation?statut=rejete<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= $currentStatut === 'rejete' ? 'is-active' : '' ?>">
+            <a href="<?= $base . $moderationPath ?>?statut=rejete<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= $currentStatut === 'rejete' ? 'is-active' : '' ?>">
               ✕ Classés sans suite
             </a>
-            <a href="<?= $base ?>/admin/moderation?statut=all<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= $currentStatut === 'all' ? 'is-active' : '' ?>">
+            <a href="<?= $base . $moderationPath ?>?statut=all<?= $currentZoneId ? '&zone_id=' . $currentZoneId : '' ?>" class="mod-filter-tab <?= $currentStatut === 'all' ? 'is-active' : '' ?>">
               📋 Tous
             </a>
           </div>
@@ -168,9 +170,9 @@ $asset = isset($assetBase) ? $assetBase : (isset($baseUrl) ? $baseUrl . '/public
             <div style="display:flex; align-items:center; gap:0.6rem;">
               <label for="zoneFilterSelect" style="font-size:0.85rem; font-weight:700; color:var(--admin-muted);">Salon :</label>
               <select id="zoneFilterSelect" onchange="window.location.href=this.value" style="padding:0.45rem 0.85rem; border-radius:var(--radius-md); border:1px solid var(--admin-border); background:var(--admin-bg); color:var(--admin-text); font-size:0.85rem; font-weight:600; font-family:inherit; outline:none;">
-                <option value="<?= $base ?>/admin/moderation?statut=<?= htmlspecialchars($currentStatut) ?>">Tous les salons & filières</option>
+                <option value="<?= $base . $moderationPath ?>?statut=<?= htmlspecialchars($currentStatut) ?>">Tous les salons & filières</option>
                 <?php foreach ($allZones as $az): ?>
-                  <option value="<?= $base ?>/admin/moderation?statut=<?= htmlspecialchars($currentStatut) ?>&zone_id=<?= (int)$az['id'] ?>" <?= $currentZoneId === (int)$az['id'] ? 'selected' : '' ?>>
+                  <option value="<?= $base . $moderationPath ?>?statut=<?= htmlspecialchars($currentStatut) ?>&zone_id=<?= (int)$az['id'] ?>" <?= $currentZoneId === (int)$az['id'] ? 'selected' : '' ?>>
                     # <?= htmlspecialchars($az['nom']) ?> (<?= htmlspecialchars($az['type_zone']) ?>)
                   </option>
                 <?php endforeach; ?>

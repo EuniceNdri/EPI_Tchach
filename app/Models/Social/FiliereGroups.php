@@ -56,6 +56,11 @@ class FiliereGroups
                        SELECT 1 FROM appartenance_zones az
                        WHERE az.zone_id = z.id AND az.utilisateur_id = :access_user
                    )
+                   OR EXISTS (
+                       SELECT 1 FROM zone_administrators za
+                       WHERE za.zone_id = z.id AND za.utilisateur_id = :zone_admin_user
+                   )
+                   OR z.createur_id = :creator_user
                )
              ORDER BY COALESCE(latest.date_creation, z.date_creation) DESC, z.nom ASC'
         );
@@ -64,6 +69,8 @@ class FiliereGroups
             'sender_user' => $userId,
             'is_admin' => $isAdmin ? 1 : 0,
             'access_user' => $userId,
+            'zone_admin_user' => $userId,
+            'creator_user' => $userId,
         ]);
 
         return $statement->fetchAll(PDO::FETCH_ASSOC);
@@ -148,11 +155,16 @@ class FiliereGroups
 
         $statement = $this->pdo->prepare(
             "SELECT u.id, u.prenom, u.nom, u.role, u.avatar_url,
-                    COALESCE(az.role_dans_zone, 'membre') AS role_dans_zone
+                    COALESCE(az.role_dans_zone, 'membre') AS role_dans_zone,
+                    (zone_admin.utilisateur_id IS NOT NULL OR zone.createur_id = u.id) AS is_zone_admin
              FROM utilisateurs u
              JOIN appartenance_zones az ON az.utilisateur_id = u.id AND az.zone_id = ?
+             JOIN zones zone ON zone.id = az.zone_id
+             LEFT JOIN zone_administrators zone_admin
+               ON zone_admin.zone_id = zone.id AND zone_admin.utilisateur_id = u.id
              WHERE u.est_actif = 1
-             ORDER BY FIELD(az.role_dans_zone, 'admin_zone', 'delegue_general', 'delegue_de_classe', 'membre'),
+             ORDER BY is_zone_admin DESC,
+                      FIELD(az.role_dans_zone, 'delegue_general', 'delegue_de_classe', 'membre'),
                       u.prenom ASC, u.nom ASC"
         );
         $statement->execute([$groupId]);
@@ -186,6 +198,8 @@ class FiliereGroups
         $stmt = $this->pdo->prepare(
             "SELECT z.visibilite,
                     EXISTS (SELECT 1 FROM appartenance_zones az WHERE az.zone_id = z.id AND az.utilisateur_id = :u1) AS is_member,
+                    EXISTS (SELECT 1 FROM zone_administrators za WHERE za.zone_id = z.id AND za.utilisateur_id = :u3) AS is_zone_admin,
+                    z.createur_id,
                     EXISTS (SELECT 1 FROM utilisateurs adm WHERE adm.id = :u2 AND adm.role = 'administrateur') AS is_admin
              FROM zones z
              WHERE z.id = :group_id AND z.est_active = 1
@@ -195,13 +209,16 @@ class FiliereGroups
             'group_id' => $groupId,
             'u1' => $userId,
             'u2' => $userId,
+            'u3' => $userId,
         ]);
         $res = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$res) {
             return false;
         }
 
-        return (bool)$res['is_admin'] || $res['visibilite'] === 'public' || (bool)$res['is_member'];
+        return (bool)$res['is_admin'] || (bool)$res['is_zone_admin']
+            || (int)$res['createur_id'] === $userId
+            || $res['visibilite'] === 'public' || (bool)$res['is_member'];
     }
 
     /**

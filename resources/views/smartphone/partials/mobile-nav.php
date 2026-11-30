@@ -18,7 +18,7 @@ if (str_contains($currentUri, '/messages')) {
     $activeTab = 'binomage';
 }
 ?>
-<!-- Barre de Navigation Inférieure Mobile (Capsule Flottante Style Image 1) -->
+<?php if (empty($hideMobileBottomNav)): ?>
 <nav class="mobile-bottom-nav" aria-label="Navigation mobile principale">
   <div class="mobile-bottom-nav-inner">
     
@@ -66,6 +66,7 @@ if (str_contains($currentUri, '/messages')) {
 
   </div>
 </nav>
+<?php endif; ?>
 
 <!-- Tiroir Latéral Mobile des Zones & Salons -->
 <div id="mobileZonesDrawer" class="mobile-drawer-backdrop" hidden>

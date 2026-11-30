@@ -6,6 +6,102 @@
  */
 
 document.addEventListener("DOMContentLoaded", () => {
+  const resetPasswordForm = document.querySelector("[data-reset-password-form]");
+  if (resetPasswordForm) {
+    const newPasswordField = resetPasswordForm.querySelector("[data-new-password]");
+    const confirmPasswordField = resetPasswordForm.querySelector("[data-confirm-password]");
+    const submitButton = resetPasswordForm.querySelector("[data-reset-password-submit]");
+    const strengthLabel = resetPasswordForm.querySelector("[data-password-strength]");
+    const strengthBars = Array.from(resetPasswordForm.querySelectorAll("[data-strength-bar]"));
+    const matchBadge = resetPasswordForm.querySelector("[data-password-match]");
+    const ruleElements = new Map(
+      Array.from(resetPasswordForm.querySelectorAll("[data-password-rule]"))
+        .map((rule) => [rule.dataset.passwordRule, rule])
+    );
+
+    if (newPasswordField && confirmPasswordField && submitButton && strengthLabel) {
+      const updatePasswordState = () => {
+        const password = newPasswordField.value;
+        const checks = {
+          length: password.length >= 8,
+          casingDigit: /[A-Z]/.test(password) && /[0-9]/.test(password),
+          special: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+        };
+        const score = [
+          checks.length,
+          /[A-Z]/.test(password),
+          /[0-9]/.test(password),
+          /[!@#$%^&*(),.?":{}|<>]/.test(password),
+        ].filter(Boolean).length;
+        const strength = !password
+          ? ""
+          : score <= 1
+            ? "weak"
+            : score === 2
+              ? "medium"
+              : score === 3
+                ? "good"
+                : "excellent";
+        const labels = {
+          "": "Très faible",
+          weak: "Faible",
+          medium: "Moyen",
+          good: "Bon",
+          excellent: "Excellent",
+        };
+
+        strengthLabel.textContent = labels[strength];
+        strengthLabel.dataset.strength = strength;
+        strengthBars.forEach((bar, index) => {
+          bar.classList.toggle("is-active", index < score);
+          if (strength) bar.dataset.level = strength;
+          else delete bar.dataset.level;
+        });
+
+        const ruleState = {
+          length: checks.length,
+          "casing-digit": checks.casingDigit,
+          special: checks.special,
+        };
+        Object.entries(ruleState).forEach(([name, isValid]) => {
+          const rule = ruleElements.get(name);
+          if (!rule) return;
+          rule.classList.toggle("is-valid", isValid);
+          const icon = rule.querySelector("span");
+          if (icon) icon.textContent = isValid ? "✓" : "○";
+        });
+
+        const matches = password.length > 0 && password === confirmPasswordField.value;
+        if (matchBadge) matchBadge.hidden = !matches;
+        confirmPasswordField.setCustomValidity(
+          confirmPasswordField.value && !matches
+            ? "Les deux mots de passe ne correspondent pas."
+            : ""
+        );
+        submitButton.disabled = !(
+          checks.length
+          && checks.casingDigit
+          && checks.special
+          && matches
+        );
+      };
+
+      newPasswordField.addEventListener("input", updatePasswordState);
+      confirmPasswordField.addEventListener("input", updatePasswordState);
+      resetPasswordForm.addEventListener("submit", (event) => {
+        if (!resetPasswordForm.checkValidity()) {
+          event.preventDefault();
+          resetPasswordForm.reportValidity();
+          return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Mise à jour en cours…";
+      });
+      updatePasswordState();
+    }
+  }
+
   const avatarInput = document.querySelector("[data-avatar-input]");
   const avatarPreview = document.querySelector("[data-avatar-preview]");
   const avatarPreviewImage = document.querySelector("[data-avatar-preview-image]");
@@ -21,6 +117,28 @@ document.addEventListener("DOMContentLoaded", () => {
     avatarPreviewImage.src = avatarPreviewUrl;
     avatarPreview.hidden = false;
   });
+
+  const resetCodeInput = document.querySelector("[data-reset-code-input]");
+  const resetCodeDisplay = document.querySelector("[data-reset-code-display]");
+  if (resetCodeInput && resetCodeDisplay) {
+    const resetCodeCells = Array.from(resetCodeDisplay.querySelectorAll("[data-reset-code-cell]"));
+    const renderResetCode = () => {
+      const code = resetCodeInput.value;
+      resetCodeCells.forEach((cell, index) => {
+        cell.textContent = code[index] || "";
+        cell.classList.toggle("is-active", index === Math.min(code.length, resetCodeCells.length - 1));
+      });
+    };
+
+    resetCodeInput.addEventListener("input", () => {
+      const digitsOnly = resetCodeInput.value.replace(/\D/g, "").slice(0, resetCodeCells.length);
+      if (resetCodeInput.value !== digitsOnly) resetCodeInput.value = digitsOnly;
+      renderResetCode();
+    });
+    resetCodeInput.addEventListener("focus", () => resetCodeDisplay.classList.add("is-focused"));
+    resetCodeInput.addEventListener("blur", () => resetCodeDisplay.classList.remove("is-focused"));
+    renderResetCode();
+  }
 
   const registerForm = document.querySelector("[data-register-form]");
   if (registerForm) {
@@ -123,6 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       registerForm.addEventListener("change", updateProfileValidity);
     }
+
   }
 
   // 1. Bascule afficher / masquer le mot de passe

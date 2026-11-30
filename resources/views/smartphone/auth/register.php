@@ -8,7 +8,7 @@ $logoPath = $asset . '/images/logo.jpeg';
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title><?= htmlspecialchars($pageTitle) ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +18,7 @@ $logoPath = $asset . '/images/logo.jpeg';
   <link rel="stylesheet" href="<?= $asset ?>/css/smartphone/auth.css" />
   <?php include ROOT_PATH . '/resources/views/partials/theme-head.php'; ?>
 </head>
-<body>
+<body class="mobile-register-page">
   <?php include ROOT_PATH . '/resources/views/partials/theme-toggle.php'; ?>
   <!-- En-tête -->
   <header class="auth-header">
@@ -26,9 +26,9 @@ $logoPath = $asset . '/images/logo.jpeg';
       <img src="<?= htmlspecialchars($logoPath) ?>" alt="Logo EPI" class="brand-logo-img" onerror="this.src='<?= $asset ?>/images/logo.jpeg'" />
       <span class="brand-title">EPI <span class="brand-accent">Tchach</span></span>
     </a>
-    <a href="<?= $base ?>/landing" class="back-link">
+    <a href="<?= $base ?>/login" class="back-link">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
-      Retour à l'accueil
+      Se connecter
     </a>
   </header>
 
@@ -58,9 +58,9 @@ $logoPath = $asset . '/images/logo.jpeg';
     </aside>
     <section class="auth-card auth-card-wide">
       <div class="auth-card-header">
-        <span class="auth-badge">Inscription Membre</span>
-        <h1>Créer un compte</h1>
-        <p>Rejoignez la communauté de l'École Polytechnique Internationale</p>
+        <span class="auth-badge">Inscription membre</span>
+        <h1>Rejoindre la communauté EPI</h1>
+        <p>Accédez aux salons de cours, aux ressources et aux groupes d’entraide.</p>
       </div>
 
       <?php if (!empty($error)): ?>
@@ -77,7 +77,7 @@ $logoPath = $asset . '/images/logo.jpeg';
         </div>
       <?php endif; ?>
 
-      <form action="<?= $base ?>/register" method="POST" enctype="multipart/form-data" class="auth-form" data-register-form data-initial-step="<?= (int)($registerStep ?? 1) ?>">
+      <form action="<?= $base ?>/register" method="POST" enctype="multipart/form-data" class="auth-form" data-register-form data-initial-step="<?= (int)($registerErrorStep ?? 1) ?>">
         <div class="register-progress" aria-label="Étapes de création du compte">
           <span class="register-progress-step is-current" data-register-progress="1" aria-current="step"><span>1</span> Identité</span>
           <span class="register-progress-line"></span>
@@ -86,7 +86,8 @@ $logoPath = $asset . '/images/logo.jpeg';
           <span class="register-progress-step" data-register-progress="3"><span>3</span> Sécurité</span>
         </div>
 
-        <section class="register-step-panel" data-register-step="1">
+        <section class="register-step-panel" data-register-step="1" aria-label="Identité">
+        <h2 class="register-section-title">Vos informations</h2>
         <!-- Ligne Nom & Prénom -->
         <div class="form-row">
           <div class="form-group">
@@ -138,7 +139,8 @@ $logoPath = $asset . '/images/logo.jpeg';
         </div>
         </section>
 
-        <section class="register-step-panel" data-register-step="2" hidden>
+        <section class="register-step-panel" data-register-step="2" aria-label="Profil EPI" hidden>
+        <h2 class="register-section-title">Votre profil EPI</h2>
         <!-- ========================================== -->
         <!-- BLOC ÉTUDIANT : 1 seule filière obligatoire -->
         <!-- ========================================== -->
@@ -276,7 +278,8 @@ $logoPath = $asset . '/images/logo.jpeg';
         </div>
         </section>
 
-        <section class="register-step-panel" data-register-step="3" hidden>
+        <section class="register-step-panel" data-register-step="3" aria-label="Sécurité" hidden>
+        <h2 class="register-section-title">Sécurisez votre compte</h2>
         <!-- Mot de Passe & Confirmation -->
         <div class="form-row">
           <div class="form-group">

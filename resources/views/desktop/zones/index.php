@@ -461,16 +461,21 @@ foreach ($zonesList as $z) {
                       <?php elseif ($zVis === 'public'): ?>
                         <form method="post" action="<?= url('zone/join') ?>" style="display:inline;">
                           <input type="hidden" name="zone_id" value="<?= $zId ?>"/>
+                          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>"/>
                           <button type="submit" class="px-space-md py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm font-semibold">
                             <span>Rejoindre la zone</span>
                             <span class="material-symbols-outlined text-base">login</span>
                           </button>
                         </form>
                       <?php else: ?>
-                        <button type="button" class="px-space-md py-2 rounded-xl bg-surface-container-high text-on-surface font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-xs font-semibold" onclick="alert('Cette zone est privée. Demandez une invitation à un membre ou administrateur de la zone.');">
-                          <span class="material-symbols-outlined text-base">lock</span>
-                          <span>Privé • Sur invitation</span>
-                        </button>
+                        <form method="post" action="<?= url('zone/join') ?>" style="display:inline;">
+                          <input type="hidden" name="zone_id" value="<?= $zId ?>"/>
+                          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>"/>
+                          <button type="submit" class="px-space-md py-2 rounded-xl bg-surface-container-high text-on-surface font-label-md text-label-md transition-all flex items-center gap-1.5 shadow-xs font-semibold">
+                            <span class="material-symbols-outlined text-base">lock_open</span>
+                            <span>Demander l’accès</span>
+                          </button>
+                        </form>
                       <?php endif; ?>
                     </div>
                   </div>
@@ -782,6 +787,7 @@ foreach ($zonesList as $z) {
             actionContainer.innerHTML = `
               <form method="post" action="${<?= json_encode(url('zone/join')) ?>}" style="display:inline;">
                 <input type="hidden" name="zone_id" value="${zoneId}"/>
+                <input type="hidden" name="csrf_token" value="${<?= json_encode((string)$zoneCsrfToken) ?>}"/>
                 <button type="submit" class="px-space-md py-2 rounded-xl bg-primary text-on-primary font-label-md text-xs hover:bg-primary-container transition-all flex items-center gap-1.5 shadow-sm font-semibold">
                   <span>Rejoindre la zone</span>
                   <span class="material-symbols-outlined text-base">login</span>
@@ -790,10 +796,14 @@ foreach ($zonesList as $z) {
             `;
           } else {
             actionContainer.innerHTML = `
-              <button type="button" class="px-space-md py-2 rounded-xl bg-surface-container-high text-on-surface font-label-md text-xs transition-all flex items-center gap-1.5 font-semibold" onclick="alert('Cette zone est privée. Demandez une invitation à un membre ou administrateur de la zone.');">
-                <span class="material-symbols-outlined text-base">lock</span>
-                <span>Privé • Sur invitation</span>
-              </button>
+              <form method="post" action="${<?= json_encode(url('zone/join')) ?>}" style="display:inline;">
+                <input type="hidden" name="zone_id" value="${zoneId}"/>
+                <input type="hidden" name="csrf_token" value="${<?= json_encode((string)$zoneCsrfToken) ?>}"/>
+                <button type="submit" class="px-space-md py-2 rounded-xl bg-surface-container-high text-on-surface font-label-md text-xs transition-all flex items-center gap-1.5 font-semibold">
+                  <span class="material-symbols-outlined text-base">lock_open</span>
+                  <span>Demander l’accès</span>
+                </button>
+              </form>
             `;
           }
 

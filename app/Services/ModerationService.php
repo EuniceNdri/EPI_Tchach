@@ -317,26 +317,50 @@ class ModerationService {
             return false;
         }
 
-        // Supprimer l'appartenance à la zone
-        $del = $this->pdo->prepare("
-            DELETE FROM appartenance_zones 
-            WHERE zone_id = :zone_id AND utilisateur_id = :user_id
-        ");
-        $del->execute([
-            'zone_id' => $zoneId,
-            'user_id' => $targetUserId
-        ]);
+        $zoneStatement = $this->pdo->prepare(
+            'SELECT createur_id FROM zones WHERE id = :zone_id LIMIT 1'
+        );
+        $zoneStatement->execute(['zone_id' => $zoneId]);
+        if ((int)$zoneStatement->fetchColumn() === $targetUserId) {
+            return false;
+        }
+        $zoneAdminStatement = $this->pdo->prepare(
+            'SELECT 1 FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :user_id LIMIT 1'
+        );
+        $zoneAdminStatement->execute(['zone_id' => $zoneId, 'user_id' => $targetUserId]);
+        $targetIsZoneAdmin = (bool)$zoneAdminStatement->fetchColumn();
+        if ($targetIsZoneAdmin
+            && !RoleAccess::canAdministerZone($this->pdo, $adminId, $zoneId)) {
+            return false;
+        }
 
-        // Mettre à jour le signalement
-        $stmt = $this->pdo->prepare("
-            UPDATE signalements 
-            SET statut = 'traite', action_prise = 'expulsion_salon', traite_par = :admin_id, date_traitement = NOW() 
-            WHERE id = :id
-        ");
-        $success = $stmt->execute([
-            'admin_id' => $adminId,
-            'id'       => $reportId
-        ]);
+        // Supprimer l'appartenance à la zone
+        $this->pdo->beginTransaction();
+        try {
+            if ($targetIsZoneAdmin) {
+                $this->pdo->prepare(
+                    'DELETE FROM zone_administrators WHERE zone_id = :zone_id AND utilisateur_id = :user_id'
+                )->execute(['zone_id' => $zoneId, 'user_id' => $targetUserId]);
+            }
+            $del = $this->pdo->prepare(
+                'DELETE FROM appartenance_zones WHERE zone_id = :zone_id AND utilisateur_id = :user_id'
+            );
+            $del->execute(['zone_id' => $zoneId, 'user_id' => $targetUserId]);
+
+            // Mettre à jour le signalement
+            $stmt = $this->pdo->prepare("
+                UPDATE signalements
+                SET statut = 'traite', action_prise = 'expulsion_salon', traite_par = :admin_id, date_traitement = NOW()
+                WHERE id = :id
+            ");
+            $success = $stmt->execute(['admin_id' => $adminId, 'id' => $reportId]);
+            $this->pdo->commit();
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
 
         // Notifier l'utilisateur expulsé
         $notifMsg = "Vous avez été retiré du salon \"{$zoneNom}\" par l'équipe de modération.";

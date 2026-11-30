@@ -78,8 +78,13 @@ class SalonController {
 
         $userRole = strtolower(trim($storedRole));
         $_SESSION['user_role'] = $userRole;
+        if (empty($_SESSION['zone_manage_csrf'])) {
+            $_SESSION['zone_manage_csrf'] = bin2hex(random_bytes(32));
+        }
+        $zoneCsrfToken = $_SESSION['zone_manage_csrf'];
         $this->salonModel->touchActivity($userId);
-        $zones = $this->salonModel->getAccessibleZones($userId, $userRole);
+        $sharedZoneId = max(0, (int)($_SESSION['shared_zone_access'] ?? 0));
+        $zones = $this->salonModel->getAccessibleZones($userId, $userRole, $sharedZoneId);
         $requestedZoneId = isset($_GET['zone']) ? max(0, (int)$_GET['zone']) : 0;
         $selectedZone = null;
         if ($requestedZoneId > 0) {
@@ -94,6 +99,11 @@ class SalonController {
                 exit('Vous n’avez pas accès à ce salon.');
             }
         }
+        $hasManageableZones = $selectedZone !== null
+            && RoleAccess::canManageZone($this->pdo, $userId, (int)$selectedZone['id']);
+        $managedZoneUrl = $hasManageableZones
+            ? url('zones/manage?zone_id=' . (int)$selectedZone['id'])
+            : url('zones/manage');
 
         $targetPublicationIdRaw = $_GET['pub'] ?? 0;
         $targetPublicationId = is_scalar($targetPublicationIdRaw) ? max(0, (int)$targetPublicationIdRaw) : 0;
@@ -126,6 +136,9 @@ class SalonController {
                 );
             }
         }
+        $filterType = isset($_GET['type']) && in_array($_GET['type'], ['discussion', 'annonce', 'sondage'], true)
+            ? $_GET['type']
+            : null;
         $activeTags = $this->publicationMetadata->getActiveTags();
         $requestedTagRaw = $_GET['tag'] ?? 0;
         $requestedTagId = is_scalar($requestedTagRaw) ? max(0, (int)$requestedTagRaw) : 0;
@@ -139,7 +152,8 @@ class SalonController {
             50,
             $selectedZone === null ? null : (int)$selectedZone['id'],
             $targetPublicationId > 0 ? null : $tagId,
-            $targetPublicationId > 0 ? $targetPublicationId : null
+            $targetPublicationId > 0 ? $targetPublicationId : null,
+            $filterType
         );
         $publicationTags = $this->publicationMetadata->getPublicationTags(array_column($feedPosts, 'id'));
         $publicationMentions = $this->publicationMetadata->getPublicationMentions(array_column($feedPosts, 'id'));
@@ -172,9 +186,21 @@ class SalonController {
         $unreadCount = (new Notification($this->pdo))->countUnread($userId);
         $userPendingInvitations = $this->salonModel->getUserZoneInvitations($userId);
         $isZoneMember = $selectedZone !== null ? $this->salonModel->isZoneMember($userId, (int)$selectedZone['id']) : true;
+        $zoneJoinRequestStatus = $selectedZone !== null && !$isZoneMember
+            ? $this->salonModel->getZoneJoinRequestStatus($userId, (int)$selectedZone['id'])
+            : null;
         $zoneUserRole = $selectedZone !== null ? $this->salonModel->getZoneRole($userId, (int)$selectedZone['id']) : null;
+        $canManageSelectedZone = $selectedZone !== null
+            && RoleAccess::canManageZone($this->pdo, $userId, (int)$selectedZone['id']);
+        $zoneInviteUrl = '';
+        if ($selectedZone !== null && $isZoneMember) {
+            $inviteToken = $this->salonModel->getOrCreateZoneInviteToken($userId, (int)$selectedZone['id']);
+            if ($inviteToken !== null) {
+                $zoneInviteUrl = url('login?zone_invite_token=' . rawurlencode($inviteToken));
+            }
+        }
         $invitableUsers = [];
-        if ($selectedZone !== null && ($zoneUserRole === 'admin_zone' || in_array($userRole, ['administrateur', 'admin'], true))) {
+        if ($selectedZone !== null && $isZoneMember) {
             try {
                 $invUsersStmt = $this->pdo->prepare("
                     SELECT u.id, u.prenom, u.nom, u.email, u.role, u.photo_profil
@@ -192,6 +218,7 @@ class SalonController {
                 $invitableUsers = [];
             }
         }
+        $allZones = $this->salonModel->getRecommendedZones($userId, $userRole);
         $flashSuccess = $_SESSION['flash_success'] ?? '';
         $flashError = $_SESSION['flash_error'] ?? '';
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
@@ -209,7 +236,18 @@ class SalonController {
             exit;
         }
 
-        $userRole = strtolower($_SESSION['user_role'] ?? 'etudiant');
+        if (!($this->pdo instanceof PDO)) {
+            http_response_code(503);
+            exit('Zones indisponibles : la base de données ne répond pas.');
+        }
+        $roleStatement = $this->pdo->prepare('SELECT role FROM utilisateurs WHERE id = :user_id LIMIT 1');
+        $roleStatement->execute(['user_id' => $userId]);
+        $userRole = strtolower(trim((string)$roleStatement->fetchColumn()));
+        $_SESSION['user_role'] = $userRole;
+        if (empty($_SESSION['zone_manage_csrf'])) {
+            $_SESSION['zone_manage_csrf'] = bin2hex(random_bytes(32));
+        }
+        $zoneCsrfToken = $_SESSION['zone_manage_csrf'];
 
         // Récupération de toutes les zones actives avec statut d'appartenance
         $allZonesStmt = $this->pdo->prepare("
@@ -255,8 +293,366 @@ class SalonController {
         $flashSuccess = $_SESSION['flash_success'] ?? '';
         $flashError = $_SESSION['flash_error'] ?? '';
         unset($_SESSION['flash_success'], $_SESSION['flash_error']);
+        $hasManageableZones = false;
 
         require_once getViewPath('zones/index.php');
+    }
+
+    public function manageZones(): void {
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        if ($userId <= 0) {
+            header('Location: ' . url('login'));
+            exit;
+        }
+        if (!($this->pdo instanceof PDO)) {
+            http_response_code(503);
+            exit('Gestion des zones indisponible : la base de données ne répond pas.');
+        }
+
+        $zones = $this->salonModel->getManageableZones($userId);
+        $requestedZoneId = max(0, (int)($_GET['zone_id'] ?? 0));
+        $managedZone = null;
+        foreach ($zones as $zone) {
+            if ($requestedZoneId === 0 || (int)$zone['id'] === $requestedZoneId) {
+                $managedZone = $zone;
+                break;
+            }
+        }
+        if ($requestedZoneId > 0 && $managedZone === null) {
+            http_response_code(403);
+            exit('Vous ne pouvez pas gérer cette zone.');
+        }
+        if ($managedZone !== null
+            && !RoleAccess::canManageZone($this->pdo, $userId, (int)$managedZone['id'])) {
+            http_response_code(403);
+            exit('Vous ne pouvez pas gérer cette zone.');
+        }
+
+        $members = [];
+        $categories = [];
+        $invitations = [];
+        $invitationHistory = [];
+        $joinRequests = [];
+        $managedPublications = [];
+        $managedComments = [];
+        $zoneInviteUrl = '';
+        $canAdministerZone = false;
+        if ($managedZone !== null) {
+            $zoneId = (int)$managedZone['id'];
+            $members = $this->salonModel->getManagedZoneMembers($userId, $zoneId);
+            $invitations = $this->salonModel->getManagedZoneInvitations($userId, $zoneId);
+            $canAdministerZone = RoleAccess::canAdministerZone($this->pdo, $userId, $zoneId);
+            if ($canAdministerZone) {
+                $joinRequests = $this->salonModel->getManagedZoneJoinRequests($userId, $zoneId);
+                $invitationHistory = $this->salonModel->getManagedZoneInvitationHistory($userId, $zoneId);
+                $managedPublications = $this->salonModel->getManagedZonePublications($userId, $zoneId);
+                $managedComments = $this->salonModel->getManagedZoneComments($userId, $zoneId);
+            }
+            $inviteToken = $this->salonModel->getOrCreateZoneInviteToken($userId, $zoneId);
+            if ($inviteToken !== null) {
+                $zoneInviteUrl = url('zone/invite-link?token=' . rawurlencode($inviteToken));
+            }
+            $categoryStatement = $this->pdo->prepare(
+                'SELECT id, nom, description, ordre FROM categories WHERE zone_id = :zone_id AND est_active = 1 ORDER BY ordre, nom'
+            );
+            $categoryStatement->execute(['zone_id' => $zoneId]);
+            $categories = $categoryStatement->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        if (empty($_SESSION['zone_manage_csrf'])) {
+            $_SESSION['zone_manage_csrf'] = bin2hex(random_bytes(32));
+        }
+        $csrfToken = $_SESSION['zone_manage_csrf'];
+        $flashSuccess = $_SESSION['flash_success'] ?? '';
+        $flashError = $_SESSION['flash_error'] ?? '';
+        unset($_SESSION['flash_success'], $_SESSION['flash_error']);
+        require_once getViewPath('zones/manage.php');
+    }
+
+    public function updateManagedZone(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $this->salonModel->updateManagedZone(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (string)($_POST['nom'] ?? ''),
+                (string)($_POST['description'] ?? ''),
+                (string)($_POST['visibilite'] ?? '')
+            );
+            $_SESSION['flash_success'] = 'Les informations de la zone ont été enregistrées.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Mise à jour de la zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'La zone n’a pas pu être mise à jour.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
+        exit;
+    }
+
+    public function removeManagedZoneMember(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            if (!$this->salonModel->removeManagedZoneMember(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['member_id'] ?? 0)
+            )) {
+                throw new InvalidArgumentException('Ce membre ne peut pas être retiré de la zone.');
+            }
+            $_SESSION['flash_success'] = 'Le membre a été retiré de la zone.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Retrait du membre impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'Le membre n’a pas pu être retiré.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
+        exit;
+    }
+
+    public function setManagedZoneAdministrator(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        $makeAdmin = ($_POST['action'] ?? '') === 'promote';
+        try {
+            $this->salonModel->setManagedZoneAdministrator(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['member_id'] ?? 0),
+                $makeAdmin
+            );
+            $_SESSION['flash_success'] = $makeAdmin
+                ? 'Le membre est maintenant administrateur de zone.'
+                : 'Les droits d’administration locale ont été retirés.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Mise à jour des administrateurs de zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'Les droits de ce membre n’ont pas pu être modifiés.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
+        exit;
+    }
+
+    public function cancelManagedZoneInvitation(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            if (!$this->salonModel->cancelManagedZoneInvitation(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['invitation_id'] ?? 0)
+            )) {
+                throw new InvalidArgumentException('Cette invitation est introuvable ou déjà traitée.');
+            }
+            $_SESSION['flash_success'] = 'L’invitation en attente a été annulée.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Annulation d’invitation impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'L’invitation n’a pas pu être annulée.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
+        exit;
+    }
+
+    public function transferZoneAdministration(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $this->salonModel->transferZoneAdministration(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['new_admin_id'] ?? 0)
+            );
+            $_SESSION['flash_success'] = 'L’administration de la zone a été transférée.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Transfert de l’administration impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'Le transfert n’a pas pu être effectué.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
+        exit;
+    }
+
+    public function deactivateManagedCategory(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            if (!$this->salonModel->deactivateManagedCategory(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['category_id'] ?? 0)
+            )) {
+                throw new InvalidArgumentException('Ce salon est introuvable ou déjà désactivé.');
+            }
+            $_SESSION['flash_success'] = 'Le salon a été désactivé.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Désactivation du salon impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'Le salon n’a pas pu être désactivé.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
+        exit;
+    }
+
+    public function createManagedCategory(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $this->salonModel->createManagedCategory(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (string)($_POST['nom'] ?? ''),
+                (string)($_POST['description'] ?? '')
+            );
+            $_SESSION['flash_success'] = 'Le salon a été créé.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Création du salon impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'Le salon n’a pas pu être créé. Vérifiez que son nom est unique dans cette zone.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId . '#zone-categories'));
+        exit;
+    }
+
+    public function updateManagedCategory(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $this->salonModel->updateManagedCategory(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['category_id'] ?? 0),
+                (string)($_POST['nom'] ?? ''),
+                (string)($_POST['description'] ?? '')
+            );
+            $_SESSION['flash_success'] = 'Le salon a été mis à jour.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Mise à jour du salon impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'Le salon n’a pas pu être mis à jour.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
+        exit;
+    }
+
+    public function reorderManagedCategory(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $this->salonModel->reorderManagedCategory(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['category_id'] ?? 0),
+                (string)($_POST['direction'] ?? '')
+            );
+            $_SESSION['flash_success'] = 'L’ordre des salons a été mis à jour.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Réorganisation des salons impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'L’ordre des salons n’a pas pu être modifié.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId . '#zone-categories'));
+        exit;
+    }
+
+    public function moderateManagedZoneContent(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $this->salonModel->moderateManagedZoneContent(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (string)($_POST['target'] ?? ''),
+                (int)($_POST['target_id'] ?? 0),
+                (string)($_POST['action'] ?? '')
+            );
+            $_SESSION['flash_success'] = 'Le contenu de la zone a été mis à jour.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (Throwable $exception) {
+            error_log('Modération du contenu de zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'Le contenu n’a pas pu être modéré.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId . '#zone-content'));
+        exit;
+    }
+
+    public function archiveManagedZone(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            if (!$this->salonModel->archiveManagedZone((int)$_SESSION['user_id'], $zoneId)) {
+                throw new InvalidArgumentException('Cette zone est déjà archivée ou introuvable.');
+            }
+            $_SESSION['flash_success'] = 'La zone a été archivée et n’est plus accessible aux membres.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Archivage de zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'La zone n’a pas pu être archivée.';
+        }
+        header('Location: ' . url('zones/manage'));
+        exit;
+    }
+
+    public function deleteManagedZone(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $this->salonModel->deleteManagedZone((int)$_SESSION['user_id'], $zoneId);
+            $_SESSION['flash_success'] = 'La zone et ses contenus associés ont été supprimés.';
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (Throwable $exception) {
+            error_log('Suppression de zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'La zone n’a pas pu être supprimée.';
+        }
+        header('Location: ' . url('zones/manage'));
+        exit;
+    }
+
+    private function requireZoneManagementPost(int $zoneId): void {
+        $this->requireZonePost($zoneId);
+        if (!RoleAccess::canManageZone($this->pdo, (int)$_SESSION['user_id'], $zoneId)) {
+            http_response_code(403);
+            exit('Vous ne pouvez pas gérer cette zone.');
+        }
+    }
+
+    private function requireZoneMemberPost(int $zoneId): void {
+        $this->requireZonePost($zoneId);
+        if (!$this->salonModel->isZoneMember((int)$_SESSION['user_id'], $zoneId)) {
+            http_response_code(403);
+            exit('Seuls les membres de la zone peuvent inviter des personnes.');
+        }
+    }
+
+    private function requireZonePost(int $zoneId): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Allow: POST');
+            http_response_code(405);
+            exit('Méthode non autorisée.');
+        }
+        if (!($this->pdo instanceof PDO)) {
+            http_response_code(503);
+            exit('Gestion des zones indisponible : la base de données ne répond pas.');
+        }
+        $token = (string)($_POST['csrf_token'] ?? '');
+        if (empty($_SESSION['zone_manage_csrf'])
+            || !hash_equals((string)$_SESSION['zone_manage_csrf'], $token)) {
+            http_response_code(403);
+            exit('Votre session a expiré. Rechargez la page et réessayez.');
+        }
     }
 
     public function mentionableUsers(): void {
@@ -367,6 +763,13 @@ class SalonController {
             header('Location: ' . url('profile') . '?tab=' . rawurlencode($tab));
             exit;
         }
+        if ($returnPage === 'publication') {
+            $publicationId = max(0, (int)($_POST['return_publication_id'] ?? 0));
+            if ($publicationId > 0) {
+                header('Location: ' . url('publication/' . $publicationId));
+                exit;
+            }
+        }
 
         $view = in_array($_POST['return_view'] ?? '', ['latest', 'popular', 'saved'], true)
             ? $_POST['return_view']
@@ -405,6 +808,18 @@ class SalonController {
             exit;
         }
 
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Allow: POST');
+            http_response_code(405);
+            exit('Méthode non autorisée.');
+        }
+        $csrfToken = (string)($_POST['csrf_token'] ?? '');
+        if (empty($_SESSION['zone_manage_csrf'])
+            || !hash_equals((string)$_SESSION['zone_manage_csrf'], $csrfToken)) {
+            http_response_code(403);
+            exit('Votre session a expiré. Rechargez la page et réessayez.');
+        }
+
         $nom = trim($_POST['nom'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $visibilite = trim($_POST['visibilite'] ?? 'public');
@@ -413,6 +828,9 @@ class SalonController {
         }
         $typeZone = trim($_POST['type_zone'] ?? 'libre');
         if (!in_array($typeZone, ['generale', 'filiere', 'professeurs', 'delegation', 'libre'], true)) {
+            $typeZone = 'libre';
+        }
+        if (!($this->pdo instanceof PDO) || !RoleAccess::isAdministrator($this->pdo, $userId)) {
             $typeZone = 'libre';
         }
 
@@ -451,15 +869,39 @@ class SalonController {
         }
 
         $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZonePost($zoneId);
         $res = $this->salonModel->joinZone($userId, $zoneId);
 
         if ($res['success']) {
             $_SESSION['flash_success'] = $res['message'];
+            $zoneStatement = $this->pdo->prepare('SELECT visibilite FROM zones WHERE id = :zone_id LIMIT 1');
+            $zoneStatement->execute(['zone_id' => $zoneId]);
+            if ($zoneStatement->fetchColumn() === 'prive') {
+                $_SESSION['shared_zone_access'] = $zoneId;
+            }
         } else {
             $_SESSION['flash_error'] = $res['message'];
         }
 
         header('Location: ' . url($zoneId > 0 ? "salon?zone={$zoneId}" : 'salon'));
+        exit;
+    }
+
+    public function joinZoneByInviteLink(): void {
+        $token = trim((string)($_GET['token'] ?? ''));
+        $zone = $this->salonModel->getZoneByInviteToken($token);
+        if ($zone === null) {
+            http_response_code(404);
+            exit('Ce lien d’invitation est invalide ou expiré.');
+        }
+
+        $zoneId = (int)$zone['id'];
+        if ($zone['visibilite'] === 'prive') {
+            $_SESSION['shared_zone_access'] = $zoneId;
+        }
+        $result = $this->salonModel->joinZone((int)$_SESSION['user_id'], $zoneId);
+        $_SESSION[$result['success'] ? 'flash_success' : 'flash_error'] = $result['message'];
+        header('Location: ' . url('salon?zone=' . $zoneId));
         exit;
     }
 
@@ -482,7 +924,7 @@ class SalonController {
             exit;
         } else {
             $_SESSION['flash_error'] = $res['message'];
-            header('Location: ' . url("salon?zone={$zoneId}"));
+            header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
             exit;
         }
     }
@@ -498,35 +940,72 @@ class SalonController {
         }
 
         $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneMemberPost($zoneId);
         $invitedUserId = (int)($_POST['invited_user_id'] ?? 0);
+        $lookupError = '';
 
-        if ($invitedUserId <= 0 && !empty($_POST['user_identifier'])) {
-            $identifier = trim((string)$_POST['user_identifier']);
-            try {
+        try {
+            if ($invitedUserId <= 0 && !empty($_POST['user_identifier'])) {
+                $identifier = trim((string)$_POST['user_identifier']);
                 $findStmt = $this->pdo->prepare("
-                    SELECT id FROM utilisateurs 
-                    WHERE (email = :id OR matricule = :id OR CONCAT(prenom, ' ', nom) = :id) 
-                      AND est_actif = 1 
-                    LIMIT 1
+                    SELECT id FROM utilisateurs
+                    WHERE (email = :email OR matricule = :matricule OR CONCAT(prenom, ' ', nom) = :full_name)
+                      AND est_actif = 1
+                    LIMIT 2
                 ");
-                $findStmt->execute(['id' => $identifier]);
-                $foundId = $findStmt->fetchColumn();
-                if ($foundId) {
-                    $invitedUserId = (int)$foundId;
+                $findStmt->execute([
+                    'email' => $identifier,
+                    'matricule' => $identifier,
+                    'full_name' => $identifier,
+                ]);
+                $matches = $findStmt->fetchAll(PDO::FETCH_COLUMN);
+                if (count($matches) === 1) {
+                    $invitedUserId = (int)$matches[0];
+                } elseif (count($matches) > 1) {
+                    $lookupError = 'Plusieurs comptes portent ce nom. Utilisez leur adresse courriel ou leur matricule.';
+                } else {
+                    $lookupError = 'Aucun compte actif ne correspond à cette adresse, ce matricule ou ce nom.';
                 }
-            } catch (Throwable $t) {
-                // Ignore
             }
+
+            if ($lookupError !== '') {
+                $_SESSION['flash_error'] = $lookupError;
+            } else {
+                $res = $this->salonModel->inviteToZone($userId, $zoneId, $invitedUserId);
+                if ($res['success']) {
+                    $_SESSION['flash_success'] = $res['message'];
+                } else {
+                    $_SESSION['flash_error'] = $res['message'];
+                }
+            }
+        } catch (PDOException $exception) {
+            error_log('Invitation dans une zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'L’invitation n’a pas pu être envoyée.';
         }
 
-        $res = $this->salonModel->inviteToZone($userId, $zoneId, $invitedUserId);
-        if ($res['success']) {
-            $_SESSION['flash_success'] = $res['message'];
-        } else {
-            $_SESSION['flash_error'] = $res['message'];
-        }
+        $redirectUrl = ($_POST['return_to'] ?? '') === 'manage'
+            ? url('zones/manage?zone_id=' . $zoneId)
+            : url("salon?zone={$zoneId}");
+        header('Location: ' . $redirectUrl);
+        exit;
+    }
 
-        header('Location: ' . url("salon?zone={$zoneId}"));
+    public function reviewZoneJoinRequest(): void {
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
+        try {
+            $result = $this->salonModel->reviewZoneJoinRequest(
+                (int)$_SESSION['user_id'],
+                $zoneId,
+                (int)($_POST['request_id'] ?? 0),
+                (string)($_POST['decision'] ?? '')
+            );
+            $_SESSION[$result['success'] ? 'flash_success' : 'flash_error'] = $result['message'];
+        } catch (PDOException $exception) {
+            error_log('Traitement d’une demande d’accès à une zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'La demande d’accès n’a pas pu être traitée.';
+        }
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId . '#zone-join-requests'));
         exit;
     }
 
@@ -551,7 +1030,12 @@ class SalonController {
             $_SESSION['flash_error'] = $res['message'];
         }
 
-        if ($decision === 'acceptee' && $zoneId > 0) {
+        if ($decision === 'acceptee' && $zoneId > 0 && $this->pdo instanceof PDO) {
+            $zoneStatement = $this->pdo->prepare('SELECT visibilite FROM zones WHERE id = :zone_id LIMIT 1');
+            $zoneStatement->execute(['zone_id' => $zoneId]);
+            if ($zoneStatement->fetchColumn() === 'prive') {
+                $_SESSION['shared_zone_access'] = $zoneId;
+            }
             header('Location: ' . url("salon?zone={$zoneId}"));
         } else {
             header('Location: ' . url('salon'));
@@ -564,6 +1048,8 @@ class SalonController {
      */
     public function createCategory(): void {
         $zoneId = (int)($_POST['zone_id'] ?? 0);
+        $userId = (int)($_SESSION['user_id'] ?? 0);
+        $this->requireZoneManagementPost($zoneId);
         $nom = trim($_POST['nom'] ?? '');
         $description = trim($_POST['description'] ?? '');
         $ordre = (int)($_POST['ordre'] ?? 0);
@@ -573,7 +1059,7 @@ class SalonController {
         }
 
         if ($zoneId > 0 && !empty($nom)) {
-            $catId = $this->salonModel->createCategory($zoneId, $nom, null, $description, $ordre);
+            $catId = $this->salonModel->createCategory($zoneId, $nom, null, $description, $ordre, $userId);
             if ($catId) {
                 $_SESSION['flash_success'] = "Le salon d'échange \"#{$nom}\" a été créé avec succès.";
             } else {
@@ -583,7 +1069,7 @@ class SalonController {
             $_SESSION['flash_error'] = "Veuillez sélectionner une zone valide et renseigner un nom de salon.";
         }
 
-        header('Location: ' . url('salons'));
+        header('Location: ' . url('zones/manage?zone_id=' . $zoneId));
         exit;
     }
 }

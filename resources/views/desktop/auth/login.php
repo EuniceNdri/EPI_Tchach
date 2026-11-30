@@ -114,7 +114,7 @@ $logoPath = $asset . '/images/logo.jpeg';
 
       <div class="auth-card-footer">
         <span>Vous n'avez pas encore de compte ?</span>
-        <a href="<?= $base ?>/register" class="auth-link">Créer un compte</a>
+        <a href="<?= $base ?>/register<?= !empty($_SESSION['pending_zone_invite_token']) ? '?zone_invite_token=' . rawurlencode((string)$_SESSION['pending_zone_invite_token']) : '' ?>" class="auth-link">Créer un compte</a>
       </div>
     </section>
     </div>

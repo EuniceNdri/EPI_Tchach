@@ -28,6 +28,7 @@ $createZoneBase = $base ?? ($baseUrl ?? '');
 
     <!-- Formulaire -->
     <form id="createZoneForm" method="post" action="<?= $createZoneBase ?>/zones/creer" style="padding:1.5rem;">
+      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['zone_manage_csrf'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
       <input type="hidden" name="type_zone" value="libre">
 
       <!-- Nom de la zone -->

@@ -66,7 +66,68 @@ class RoleAccess
 
     public static function canViewAllZones(PDO $pdo, int $userId): bool
     {
-        return self::isAdministrator($pdo, $userId) || self::isGlobalDelegate($pdo, $userId);
+        return self::isAdministrator($pdo, $userId);
+    }
+
+    public static function canManageZone(PDO $pdo, int $userId, int $zoneId): bool
+    {
+        return self::canAdministerZone($pdo, $userId, $zoneId);
+    }
+
+    public static function canAdministerZone(PDO $pdo, int $userId, int $zoneId): bool
+    {
+        if ($userId <= 0 || $zoneId <= 0) {
+            return false;
+        }
+        if (self::isAdministrator($pdo, $userId)) {
+            return true;
+        }
+
+        $statement = $pdo->prepare(
+            "SELECT 1
+             FROM zones zone
+             LEFT JOIN appartenance_zones membership
+               ON membership.zone_id = zone.id AND membership.utilisateur_id = :user_id
+             LEFT JOIN zone_administrators zone_admin
+               ON zone_admin.zone_id = zone.id AND zone_admin.utilisateur_id = :admin_user
+             WHERE zone.id = :zone_id AND zone.est_active = 1
+               AND (zone.createur_id = :creator_id OR zone_admin.utilisateur_id IS NOT NULL)
+             LIMIT 1"
+        );
+        $statement->execute([
+            'user_id' => $userId,
+            'admin_user' => $userId,
+            'zone_id' => $zoneId,
+            'creator_id' => $userId,
+        ]);
+        return (bool)$statement->fetchColumn();
+    }
+
+    /** @return int[] */
+    public static function manageableZoneIds(PDO $pdo, int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+        if (self::isAdministrator($pdo, $userId)) {
+            $statement = $pdo->query('SELECT id FROM zones WHERE est_active = 1 ORDER BY nom');
+        } else {
+            $statement = $pdo->prepare(
+                "SELECT DISTINCT zone.id
+                 FROM zones zone
+                 LEFT JOIN zone_administrators zone_admin
+                   ON zone_admin.zone_id = zone.id AND zone_admin.utilisateur_id = :admin_user
+                 WHERE zone.est_active = 1
+                   AND (zone.createur_id = :creator_id OR zone_admin.utilisateur_id IS NOT NULL)
+                 ORDER BY zone.id"
+            );
+            $statement->execute([
+                'admin_user' => $userId,
+                'creator_id' => $userId,
+            ]);
+        }
+
+        return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
     }
 
     public static function canPublishAnnouncement(PDO $pdo, int $userId, int $categoryId): bool
@@ -97,8 +158,9 @@ class RoleAccess
             return true;
         }
 
-        return $zone['type_zone'] === 'filiere'
-            && in_array((int)$zone['id'], self::classDelegateZoneIds($pdo, $userId), true);
+        return self::canManageZone($pdo, $userId, (int)$zone['id'])
+            || ($zone['type_zone'] === 'filiere'
+                && in_array((int)$zone['id'], self::classDelegateZoneIds($pdo, $userId), true));
     }
 
     public static function canModerateReport(PDO $pdo, int $userId, int $reportId): bool
@@ -111,7 +173,7 @@ class RoleAccess
         }
 
         $statement = $pdo->prepare(
-            "SELECT COALESCE(report.zone_id, zone.id) AS resolved_zone_id
+            "SELECT 1
              FROM signalements report
              LEFT JOIN publications publication
                ON report.type_cible = 'publication' AND publication.id = report.cible_id
@@ -122,14 +184,29 @@ class RoleAccess
              LEFT JOIN categories category
                ON category.id = COALESCE(publication.categorie_id, comment_publication.categorie_id)
              LEFT JOIN zones zone ON zone.id = category.zone_id
-             JOIN appartenance_zones membership
-               ON membership.zone_id = COALESCE(report.zone_id, zone.id)
+             JOIN zones resolved_zone
+               ON resolved_zone.id = COALESCE(report.zone_id, zone.id)
+              AND resolved_zone.est_active = 1
+             LEFT JOIN appartenance_zones membership
+               ON membership.zone_id = resolved_zone.id
               AND membership.utilisateur_id = :user_id
-              AND membership.role_dans_zone IN ('delegue_de_classe', 'admin_zone', 'delegue_general')
+             LEFT JOIN zone_administrators zone_admin
+               ON zone_admin.zone_id = resolved_zone.id AND zone_admin.utilisateur_id = :admin_user
              WHERE report.id = :report_id
+               AND (
+                   resolved_zone.createur_id = :creator_id
+                   OR zone_admin.utilisateur_id IS NOT NULL
+                   OR (membership.role_dans_zone = 'delegue_de_classe' AND resolved_zone.type_zone = 'filiere')
+                   OR (membership.role_dans_zone = 'delegue_general' AND resolved_zone.type_zone = 'delegation')
+               )
              LIMIT 1"
         );
-        $statement->execute(['user_id' => $userId, 'report_id' => $reportId]);
+        $statement->execute([
+            'user_id' => $userId,
+            'admin_user' => $userId,
+            'creator_id' => $userId,
+            'report_id' => $reportId,
+        ]);
 
         return (bool)$statement->fetchColumn();
     }

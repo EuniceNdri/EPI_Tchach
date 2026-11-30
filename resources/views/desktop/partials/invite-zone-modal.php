@@ -6,6 +6,7 @@
 $inviteZoneBase = $base ?? ($baseUrl ?? '');
 $currentZoneId = isset($selectedZone['id']) ? (int)$selectedZone['id'] : 0;
 $currentZoneNom = isset($selectedZone['nom']) ? (string)$selectedZone['nom'] : 'cette zone';
+$currentZonePrivate = ($selectedZone['visibilite'] ?? 'public') === 'prive';
 $invitableUsersList = is_array($invitableUsers ?? null) ? $invitableUsers : [];
 ?>
 <!-- Modale d'invitation de membre dans une zone -->
@@ -30,6 +31,7 @@ $invitableUsersList = is_array($invitableUsers ?? null) ? $invitableUsers : [];
 
     <!-- Formulaire d'invitation -->
     <form id="inviteZoneForm" method="post" action="<?= $inviteZoneBase ?>/zone/invite" style="padding:1.5rem;">
+      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['zone_manage_csrf'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
       <input type="hidden" name="zone_id" id="inviteZoneModalZoneId" value="<?= $currentZoneId ?>">
 
       <!-- Sélection du membre -->
@@ -60,7 +62,11 @@ $invitableUsersList = is_array($invitableUsers ?? null) ? $invitableUsers : [];
       <!-- Encart informatif -->
       <div style="padding:0.75rem 1rem; background:rgba(0, 104, 95, 0.05); border:1px solid rgba(0, 104, 95, 0.15); border-radius:10px; margin-bottom:1.5rem; display:flex; align-items:flex-start; gap:0.6rem; font-size:0.8rem; color:#00685f; line-height:1.4;">
         <span class="material-symbols-outlined" style="font-size:18px; flex-shrink:0; margin-top:2px;">outgoing_mail</span>
-        <span>L'utilisateur recevra une notification instantanée et une invitation qu'il pourra accepter ou refuser depuis son tableau de bord.</span>
+        <?php if ($currentZonePrivate): ?>
+          <span>Un administrateur devra approuver l’accès avant que la personne puisse rejoindre cette zone privée.</span>
+        <?php else: ?>
+          <span>La personne sera ajoutée immédiatement à cette zone publique et recevra une notification.</span>
+        <?php endif; ?>
       </div>
 
       <!-- Actions -->
@@ -147,4 +153,36 @@ $invitableUsersList = is_array($invitableUsers ?? null) ? $invitableUsers : [];
     });
   }
 })();
+
+document.querySelectorAll('[data-copy-zone-link]').forEach(button => {
+  button.addEventListener('click', async () => {
+    const link = button.getAttribute('data-copy-zone-link') || '';
+    const status = button.parentElement?.querySelector('[data-zone-link-copy-status]');
+    if (!link) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(link);
+      } else {
+        const temporaryInput = document.createElement('textarea');
+        temporaryInput.value = link;
+        temporaryInput.setAttribute('readonly', '');
+        temporaryInput.style.position = 'fixed';
+        temporaryInput.style.opacity = '0';
+        document.body.appendChild(temporaryInput);
+        temporaryInput.select();
+        const copied = document.execCommand('copy');
+        temporaryInput.remove();
+        if (!copied) {
+          window.prompt('Copiez ce lien d’invitation :', link);
+          if (status) status.textContent = 'Copiez le lien affiché.';
+          return;
+        }
+      }
+      if (status) status.textContent = 'Lien copié.';
+    } catch (error) {
+      window.prompt('Copiez ce lien d’invitation :', link);
+      if (status) status.textContent = 'Copiez le lien affiché.';
+    }
+  });
+});
 </script>

@@ -12,19 +12,20 @@
 $base = is_string($baseUrl ?? null) ? $baseUrl : '';
 $asset = is_string($assetBase ?? null) ? $assetBase : ($base !== '' ? $base . '/public/assets' : '/public/assets');
 $csrfToken = is_string($csrfToken ?? null) ? $csrfToken : '';
-$userRole = is_array($userRole ?? null) ? $userRole : ['type' => 'none', 'annee' => 0, 'filiere_nom' => ''];
+$binomageRole = is_array($userRole ?? null) ? $userRole : ['type' => 'none', 'annee' => 0, 'filiere_nom' => ''];
 $mentors = is_array($mentors ?? null) ? $mentors : [];
 $filiereMentors = is_array($filiereMentors ?? null) ? $filiereMentors : [];
 $incoming = is_array($incoming ?? null) ? $incoming : [];
 $outgoing = is_array($outgoing ?? null) ? $outgoing : [];
 $mentees = is_array($mentees ?? null) ? $mentees : [];
 $mentor = is_array($mentor ?? null) ? $mentor : null;
-$isMentore = ($userRole['type'] === 'mentore');
-$isMentor = ($userRole['type'] === 'mentor');
+$isMentore = ($binomageRole['type'] === 'mentore');
+$isMentor = ($binomageRole['type'] === 'mentor');
 
 // Les mentors / binômes disponibles pour sa filière
 $availableMentorsList = !empty($mentors) ? $mentors : $filiereMentors;
 
+$binomeRoute = (strpos($_SERVER['REQUEST_URI'] ?? '', 'binomes') !== false) ? 'binomes' : 'binomage';
 $defaultTab = $isMentore ? ($mentor ? 'mentor' : 'find') : ($isMentor ? 'mentees' : 'filiere_mentors');
 $activeTab = $_GET['tab'] ?? $defaultTab;
 ?>
@@ -38,6 +39,7 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
   <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/community-shell.css">
   <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/salon.css">
   <link rel="stylesheet" href="<?= htmlspecialchars($asset) ?>/css/desktop/profile.css">
@@ -244,9 +246,9 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
       <div>
         <span class="binomage-badge">
           <?php if ($isMentore): ?>
-            🌱 Profil Mentoré · 1ère Année <?= htmlspecialchars($userRole['filiere_nom']) ?>
+            🌱 Profil Mentoré · 1ère Année <?= htmlspecialchars($binomageRole['filiere_nom']) ?>
           <?php elseif ($isMentor): ?>
-            🎓 Profil Mentor · <?= (int)$userRole['annee'] ?>ème Année <?= htmlspecialchars($userRole['filiere_nom']) ?>
+            🎓 Profil Mentor · <?= (int)$binomageRole['annee'] ?>ème Année <?= htmlspecialchars($binomageRole['filiere_nom']) ?>
           <?php else: ?>
             ℹ️ Programme de Binômage Solidaire
           <?php endif; ?>
@@ -256,7 +258,7 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
           <?php if ($isMentore): ?>
             En 1ère année, choisissez un aîné de votre propre filière pour vous accompagner, partager ses conseils de méthodologie et vous guider tout au long de l'année.
           <?php elseif ($isMentor): ?>
-            En tant qu'étudiant de <?= (int)$userRole['annee'] ?>ème année en <?= htmlspecialchars($userRole['filiere_nom']) ?>, transmettez votre expérience aux nouveaux arrivants de 1ère année pour assurer leur réussite.
+            En tant qu'étudiant de <?= (int)$binomageRole['annee'] ?>ème année en <?= htmlspecialchars($binomageRole['filiere_nom']) ?>, transmettez votre expérience aux nouveaux arrivants de 1ère année pour assurer leur réussite.
           <?php else: ?>
             Le mentorat met en relation les étudiants de 1ère année (mentorés) avec les étudiants de 2ème année ou plus (mentors) d'une même filière.
           <?php endif; ?>
@@ -273,17 +275,17 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
     <?php if ($isMentore): ?>
       <!-- ================= VUE MENTORÉ (1ère ANNÉE) ================= -->
       <nav class="binomage-tabs" role="tablist">
-        <a href="<?= $base ?>/binomage?tab=mentor" class="binomage-tab-btn <?= $activeTab === 'mentor' ? 'is-active' : '' ?>">
+        <a href="<?= $base ?>/<?= $binomeRoute ?>?tab=mentor" class="binomage-tab-btn <?= $activeTab === 'mentor' ? 'is-active' : '' ?>">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
           <span>Mon mentor</span>
           <?php if ($mentor): ?><span class="binomage-counter-badge">1</span><?php endif; ?>
         </a>
-        <a href="<?= $base ?>/binomage?tab=sent" class="binomage-tab-btn <?= $activeTab === 'sent' ? 'is-active' : '' ?>">
+        <a href="<?= $base ?>/<?= $binomeRoute ?>?tab=sent" class="binomage-tab-btn <?= $activeTab === 'sent' ? 'is-active' : '' ?>">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           <span>Demandes envoyées</span>
           <?php if (count($outgoing) > 0): ?><span class="binomage-counter-badge"><?= count($outgoing) ?></span><?php endif; ?>
         </a>
-        <a href="<?= $base ?>/binomage?tab=find" class="binomage-tab-btn <?= $activeTab === 'find' ? 'is-active' : '' ?>">
+        <a href="<?= $base ?>/<?= $binomeRoute ?>?tab=find" class="binomage-tab-btn <?= $activeTab === 'find' ? 'is-active' : '' ?>">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <span>Trouver un mentor</span>
           <span class="binomage-counter-badge"><?= count($mentors) ?></span>
@@ -324,8 +326,9 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
               <a href="<?= $base ?>/profile?id=<?= (int)$mentor['mentor_id'] ?>" class="campus-profile-btn secondary" style="text-decoration:none;">
                 Consulter son profil
               </a>
-              <form method="post" action="<?= $base ?>/binomage/action" style="display:inline; margin-left:auto;">
+              <form method="post" action="<?= $base ?>/<?= $binomeRoute ?>/action" style="display:inline; margin-left:auto;">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                <input type="hidden" name="return_url" value="<?= $binomeRoute ?>">
                 <input type="hidden" name="action" value="terminate">
                 <input type="hidden" name="relation_id" value="<?= (int)$mentor['id'] ?>">
                 <button type="submit" class="campus-profile-btn secondary" style="color:#ef4444;" onclick="return confirm('Voulez-vous vraiment rompre ce binômage ?');">
@@ -387,8 +390,9 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
                     ⏳ En attente de réponse
                   </span>
 
-                  <form method="post" action="<?= $base ?>/binomage/action">
+                  <form method="post" action="<?= $base ?>/<?= $binomeRoute ?>/action">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <input type="hidden" name="return_url" value="<?= $binomeRoute ?>">
                     <input type="hidden" name="action" value="cancel">
                     <input type="hidden" name="relation_id" value="<?= (int)$req['id'] ?>">
                     <button type="submit" class="campus-profile-btn secondary" style="font-size:0.8rem;">
@@ -422,7 +426,7 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
             <div style="font-size:3rem; margin-bottom:1rem;">🔍</div>
             <h3 style="margin:0 0 0.5rem;">Aucun mentor disponible actuellement</h3>
             <p style="color:var(--profile-text-muted); max-width:500px; margin:0 auto;">
-              Les aînés de votre filière (<?= htmlspecialchars($userRole['filiere_nom']) ?>) en 2ème ou 3ème année accompagnent déjà leur quota maximum d'étudiants ou n'ont pas encore activé leur profil.
+              Les aînés de votre filière (<?= htmlspecialchars($binomageRole['filiere_nom']) ?>) en 2ème ou 3ème année accompagnent déjà leur quota maximum d'étudiants ou n'ont pas encore activé leur profil.
             </p>
           </div>
         <?php else: ?>
@@ -476,17 +480,17 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
     <?php elseif ($isMentor): ?>
       <!-- ================= VUE MENTOR (2ème ANNÉE ET PLUS) ================= -->
       <nav class="binomage-tabs" role="tablist">
-        <a href="<?= $base ?>/binomage?tab=mentees" class="binomage-tab-btn <?= $activeTab === 'mentees' ? 'is-active' : '' ?>">
+        <a href="<?= $base ?>/<?= $binomeRoute ?>?tab=mentees" class="binomage-tab-btn <?= $activeTab === 'mentees' ? 'is-active' : '' ?>">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Mes mentorés</span>
           <span class="binomage-counter-badge"><?= count($mentees) ?>/3</span>
         </a>
-        <a href="<?= $base ?>/binomage?tab=requests" class="binomage-tab-btn <?= $activeTab === 'requests' ? 'is-active' : '' ?>">
+        <a href="<?= $base ?>/<?= $binomeRoute ?>?tab=requests" class="binomage-tab-btn <?= $activeTab === 'requests' ? 'is-active' : '' ?>">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
           <span>Demandes reçues</span>
           <?php if (count($incoming) > 0): ?><span class="binomage-counter-badge" style="background:#ef4444; color:#fff;"><?= count($incoming) ?></span><?php endif; ?>
         </a>
-        <a href="<?= $base ?>/binomage?tab=filiere_mentors" class="binomage-tab-btn <?= $activeTab === 'filiere_mentors' ? 'is-active' : '' ?>">
+        <a href="<?= $base ?>/<?= $binomeRoute ?>?tab=filiere_mentors" class="binomage-tab-btn <?= $activeTab === 'filiere_mentors' ? 'is-active' : '' ?>">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <span>Binômes & Mentors de ma Filière</span>
           <span class="binomage-counter-badge"><?= count($filiereMentors) ?></span>
@@ -503,7 +507,7 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
               Les étudiants de 1ère année de votre filière peuvent vous solliciter. Lorsqu'une demande arrive, vous pourrez l'accepter ici.
             </p>
             <?php if (count($incoming) > 0): ?>
-              <a href="<?= $base ?>/binomage?tab=requests" class="campus-profile-btn primary" style="background:#0d9488; text-decoration:none;">
+              <a href="<?= $base ?>/<?= $binomeRoute ?>?tab=requests" class="campus-profile-btn primary" style="background:#0d9488; text-decoration:none;">
                 Voir les demandes reçues (<?= count($incoming) ?>) →
               </a>
             <?php endif; ?>
@@ -544,8 +548,9 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
                   <a href="<?= $base ?>/profile?id=<?= (int)$mentee['mentore_id'] ?>" class="campus-profile-btn secondary" style="flex:1; text-decoration:none; font-size:0.8rem; text-align:center;">
                     Profil
                   </a>
-                  <form method="post" action="<?= $base ?>/binomage/action" style="display:inline;">
+                  <form method="post" action="<?= $base ?>/<?= $binomeRoute ?>/action" style="display:inline;">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <input type="hidden" name="return_url" value="<?= $binomeRoute ?>">
                     <input type="hidden" name="action" value="terminate">
                     <input type="hidden" name="relation_id" value="<?= (int)$mentee['id'] ?>">
                     <button type="submit" class="campus-profile-btn secondary" style="color:#ef4444; font-size:0.8rem;" onclick="return confirm('Mettre fin au mentorat de cet étudiant ?');">
@@ -593,16 +598,18 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
                 </div>
 
                 <div style="display:flex; gap:0.5rem; align-items:center;">
-                  <form method="post" action="<?= $base ?>/binomage/action" style="flex:1;">
+                  <form method="post" action="<?= $base ?>/<?= $binomeRoute ?>/action" style="flex:1;">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <input type="hidden" name="return_url" value="<?= $binomeRoute ?>">
                     <input type="hidden" name="action" value="accept">
                     <input type="hidden" name="relation_id" value="<?= (int)$request['id'] ?>">
                     <button type="submit" class="campus-profile-btn primary" style="width:100%; background:#0d9488; border-color:#0d9488; justify-content:center;">
                       ✓ Accepter
                     </button>
                   </form>
-                  <form method="post" action="<?= $base ?>/binomage/action" style="flex:1;">
+                  <form method="post" action="<?= $base ?>/<?= $binomeRoute ?>/action" style="flex:1;">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <input type="hidden" name="return_url" value="<?= $binomeRoute ?>">
                     <input type="hidden" name="action" value="refuse">
                     <input type="hidden" name="relation_id" value="<?= (int)$request['id'] ?>">
                     <button type="submit" class="campus-profile-btn secondary" style="width:100%; justify-content:center;">
@@ -622,7 +629,7 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
             <div style="font-size:3rem; margin-bottom:1rem;">🔍</div>
             <h3 style="margin:0 0 0.5rem;">Aucun autre mentor répertorié</h3>
             <p style="color:var(--profile-text-muted); max-width:500px; margin:0 auto;">
-              Aucun autre étudiant de 2ème ou 3ème année n'est actuellement inscrit dans votre filière (<?= htmlspecialchars($userRole['filiere_nom']) ?>).
+              Aucun autre étudiant de 2ème ou 3ème année n'est actuellement inscrit dans votre filière (<?= htmlspecialchars($binomageRole['filiere_nom']) ?>).
             </p>
           </div>
         <?php else: ?>
@@ -678,7 +685,7 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
         <p style="color:var(--profile-text-muted); max-width:550px; margin:0 auto 1.25rem;">
           Le binômage s'adresse aux élèves de l'EPI : les étudiants de 1ère année (mentorés) sont accompagnés par les aînés de 2ème ou 3ème année (mentors) de leur filière respective.
         </p>
-        <?php if ($userRole['annee'] === 0 || empty($userRole['filiere_nom'])): ?>
+        <?php if ($binomageRole['annee'] === 0 || empty($binomageRole['filiere_nom'])): ?>
           <p style="color:#0d9488; font-weight:700; margin-bottom:1rem;">
             Renseignez votre année et votre filière sur votre profil pour participer pleinement au programme de binômage.
           </p>
@@ -742,8 +749,9 @@ $activeTab = $_GET['tab'] ?? $defaultTab;
         </div>
         <button type="button" class="epi-modal-close" onclick="closeRequestModal();">&times;</button>
       </div>
-      <form method="post" action="<?= $base ?>/binomage/action">
+      <form method="post" action="<?= $base ?>/<?= $binomeRoute ?>/action">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+        <input type="hidden" name="return_url" value="<?= $binomeRoute ?>">
         <input type="hidden" name="action" value="send">
         <input type="hidden" name="mentor_id" id="quickMentorIdInput" value="">
         

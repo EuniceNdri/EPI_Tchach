@@ -21,6 +21,8 @@ $selectedZone = is_array($selectedZone ?? null) ? $selectedZone : null;
 $feedPosts = is_array($feedPosts ?? null) ? $feedPosts : [];
 $pollOptions = is_array($pollOptions ?? null) ? $pollOptions : [];
 $postAttachments = is_array($postAttachments ?? null) ? $postAttachments : [];
+$activeTags = is_array($activeTags ?? null) ? $activeTags : [];
+$selectedTag = is_array($selectedTag ?? null) ? $selectedTag : null;
 $unreadCount = max(0, (int)($unreadCount ?? 0));
 $unreadMessagesCount = max(0, (int)($unreadMessagesCount ?? 0));
 $userPendingInvitations = is_array($userPendingInvitations ?? null) ? $userPendingInvitations : [];
@@ -30,9 +32,39 @@ $storyGroups = is_array($storyGroups ?? null) ? $storyGroups : [];
 $storyCsrfToken = is_string($storyCsrfToken ?? null) ? $storyCsrfToken : '';
 $flashSuccess = is_string($flashSuccess ?? null) ? $flashSuccess : '';
 $flashError = is_string($flashError ?? null) ? $flashError : '';
+$hideMobileBottomNav = true;
 $userId = (int)($_SESSION['user_id'] ?? 0);
 $userRole = strtolower(trim((string)($_SESSION['user_role'] ?? 'etudiant')));
 $sessionAvatar = !empty($_SESSION['user_avatar']) ? (string)$_SESSION['user_avatar'] : null;
+$formatMobileSalonDate = static function ($date): string {
+  if (!is_string($date) || $date === '') {
+    return '';
+  }
+  try {
+    $createdAt = new DateTimeImmutable($date);
+    $seconds = max(0, time() - $createdAt->getTimestamp());
+    if ($seconds < 60) return "À l'instant";
+    if ($seconds < 3600) return 'Il y a ' . (int)floor($seconds / 60) . ' min';
+    if ($seconds < 86400) return 'Il y a ' . (int)floor($seconds / 3600) . ' h';
+    return 'Il y a ' . (int)floor($seconds / 86400) . ' j';
+  } catch (Exception $exception) {
+    return '';
+  }
+};
+$feedContext = [];
+if ($selectedZone !== null) {
+  $feedContext['zone'] = (int)$selectedZone['id'];
+}
+if ($categoryId !== null && $categoryId > 0) {
+  $feedContext['category'] = $categoryId;
+}
+$feedUrl = static function (array $parameters) use ($base, $feedContext): string {
+  return $base . '/salon?' . htmlspecialchars(
+    http_build_query(array_merge($feedContext, $parameters)),
+    ENT_QUOTES,
+    'UTF-8'
+  );
+};
 
 // Normalisation des catégories pour le modal compositeur
 $postCategories = [];
@@ -68,15 +100,15 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
   <link rel="stylesheet" href="<?= $asset ?>/css/feedback.css">
   <?php include ROOT_PATH . '/resources/views/partials/theme-head.php'; ?>
 </head>
-<body class="mobile-app community-shell" data-base-url="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>">
+<body class="mobile-app mobile-without-bottom-nav community-shell" data-base-url="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>">
   <?php include ROOT_PATH . '/resources/views/partials/feedback-toast.php'; ?>
 
   <!-- ==================== 1. TOPBAR MOBILE ==================== -->
   <header class="mobile-topbar">
-    <a href="<?= $base ?>/salon" class="mobile-brand-group">
+    <button type="button" class="mobile-brand-group mobile-brand-trigger" id="mobileOpenZonesDrawer" aria-label="Ouvrir la navigation">
       <img src="<?= htmlspecialchars($logoFile, ENT_QUOTES, 'UTF-8') ?>" alt="Logo" class="mobile-brand-logo" onerror="this.src='/public/assets/images/logo.jpeg'">
       <span class="mobile-brand-title">EPI <span style="color:#f59e0b;">Tchach</span></span>
-    </a>
+    </button>
 
     <div class="mobile-topbar-actions">
       <!-- Bouton Notifications -->
@@ -161,11 +193,16 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
       <?php if ($selectedZone !== null): ?>
         <div class="mobile-banner-actions">
           <?php if ($isZoneMember): ?>
-            <?php if ($zoneUserRole === 'admin_zone' || in_array($userRole, ['administrateur', 'admin'], true)): ?>
-              <button type="button" data-open-invite-zone-modal data-zone-id="<?= (int)$selectedZone['id'] ?>" data-zone-name="<?= htmlspecialchars($selectedZone['nom']) ?>" style="background:rgba(0,104,95,0.1); border:1px solid #00685f; color:#00685f; font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:3px;">
-                <span class="material-symbols-outlined" style="font-size:16px;">person_add</span>
-                <span>Inviter</span>
+            <button type="button" data-open-invite-zone-modal data-zone-id="<?= (int)$selectedZone['id'] ?>" data-zone-name="<?= htmlspecialchars($selectedZone['nom'], ENT_QUOTES, 'UTF-8') ?>" style="background:rgba(0,104,95,0.1); border:1px solid #00685f; color:#00685f; font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:3px;">
+              <span class="material-symbols-outlined" style="font-size:16px;">person_add</span>
+              <span>Inviter</span>
+            </button>
+            <?php if ($zoneInviteUrl !== ''): ?>
+              <button type="button" data-copy-zone-link="<?= htmlspecialchars($zoneInviteUrl, ENT_QUOTES, 'UTF-8') ?>" style="background:#fff; border:1px solid #cbd5e1; color:#475569; font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:8px; display:inline-flex; align-items:center; gap:3px;">
+                <span class="material-symbols-outlined" style="font-size:16px;">link</span>
+                <span>Copier le lien</span>
               </button>
+              <span data-zone-link-copy-status role="status" style="font-size:0.72rem;color:#00685f;"></span>
             <?php endif; ?>
             <?php if (($selectedZone['type_zone'] ?? '') !== 'filiere'): ?>
               <form method="post" action="<?= $base ?>/zone/leave" onsubmit="return confirm('Quitter cette zone ?');" style="margin:0; display:inline;">
@@ -177,10 +214,19 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
             <?php if (($selectedZone['visibilite'] ?? 'public') === 'public'): ?>
               <form method="post" action="<?= $base ?>/zone/join" style="margin:0; display:inline;">
                 <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <button type="submit" style="background:#00685f; color:#fff; border:none; font-size:0.8rem; font-weight:700; padding:5px 12px; border-radius:8px;">Rejoindre la zone</button>
               </form>
             <?php else: ?>
-              <span style="font-size:0.78rem; color:#dc2626; font-weight:600;">🔒 Zone privée sur invitation</span>
+              <?php if (($zoneJoinRequestStatus ?? null) === 'en_attente'): ?>
+                <span role="status" style="font-size:0.78rem; color:#a15c08; font-weight:700;">Demande en attente de validation</span>
+              <?php else: ?>
+                <form method="post" action="<?= $base ?>/zone/join" style="margin:0; display:inline;">
+                  <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                  <button type="submit" style="background:#00685f; color:#fff; border:none; font-size:0.8rem; font-weight:700; padding:5px 12px; border-radius:8px;">Demander à rejoindre</button>
+                </form>
+              <?php endif; ?>
             <?php endif; ?>
           <?php endif; ?>
         </div>
@@ -188,12 +234,22 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
     </div>
 
     <!-- Stories Rail Mobile -->
-    <section class="story-rail" style="margin:0 0 0.85rem; padding:0 0.75rem; background:none; border:none;" data-story-csrf="<?= htmlspecialchars($storyCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
-      <div class="story-bubbles" style="display:flex; gap:0.65rem; overflow-x:auto; padding-bottom:4px;">
+    <section class="story-rail mobile-salon-stories" aria-label="Statuts des étudiants" data-story-csrf="<?= htmlspecialchars($storyCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+      <div class="mobile-salon-section-heading">
+        <div>
+          <h2>Statuts</h2>
+          <p>Les dernières nouvelles du campus</p>
+        </div>
+        <span><?= count($storyGroups) ?> en direct</span>
+      </div>
+      <div class="story-bubbles">
         <!-- Bouton Ajouter Story -->
-        <button type="button" class="story-bubble is-owner" id="openStoryComposer" style="flex-shrink:0;">
-          <span class="story-avatar" style="border:2px dashed #00685f; background:rgba(0,104,95,0.06); color:#00685f; display:flex; align-items:center; justify-content:center;">
+        <button type="button" class="story-bubble is-owner mobile-story-create" id="openStoryComposer">
+          <span class="mobile-story-cover mobile-story-create-cover">
+            <span class="story-avatar">
             <span class="material-symbols-outlined">add</span>
+            </span>
+            <span class="mobile-story-cover-title">Partager un moment</span>
           </span>
           <span class="story-bubble-name">Ajouter</span>
         </button>
@@ -202,16 +258,27 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
           $groupJson = json_encode($group, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
           $initials = strtoupper(mb_substr((string)($group['name'] ?? 'E'), 0, 1));
           $avatarPath = !empty($group['avatar_url']) ? url('public/' . ltrim((string)$group['avatar_url'], '/')) : '';
+          $firstStory = is_array($group['stories'][0] ?? null) ? $group['stories'][0] : [];
+          $storyImagePath = !empty($firstStory['image_url'])
+            ? url('public/' . ltrim((string)$firstStory['image_url'], '/'))
+            : '';
         ?>
-          <button type="button" class="story-bubble<?= !empty($group['is_owner']) ? ' is-owner' : '' ?>" data-story-group="<?= htmlspecialchars((string)$groupJson, ENT_QUOTES, 'UTF-8') ?>" style="flex-shrink:0;">
-            <span class="story-avatar<?= empty($group['has_unseen']) && empty($group['is_owner']) ? ' is-viewed' : '' ?>">
-              <?php if ($avatarPath !== ''): ?>
-                <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
-              <?php else: ?>
-                <span><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
+          <button type="button" class="story-bubble<?= !empty($group['is_owner']) ? ' is-owner' : '' ?>" data-story-group="<?= htmlspecialchars((string)$groupJson, ENT_QUOTES, 'UTF-8') ?>">
+            <span class="mobile-story-cover<?= empty($group['has_unseen']) && empty($group['is_owner']) ? ' is-viewed' : '' ?>">
+              <?php if ($storyImagePath !== ''): ?>
+                <img class="mobile-story-background" src="<?= htmlspecialchars($storyImagePath, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy">
               <?php endif; ?>
+              <span class="mobile-story-cover-shade"></span>
+              <span class="story-avatar">
+                <?php if ($avatarPath !== ''): ?>
+                  <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy">
+                <?php else: ?>
+                  <?= htmlspecialchars($initials) ?>
+                <?php endif; ?>
+              </span>
+              <span class="mobile-story-cover-title"><?= htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
             </span>
-            <span class="story-bubble-name"><?= !empty($group['is_owner']) ? 'Votre story' : htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
+            <span class="story-bubble-name"><?= !empty($group['is_owner']) ? 'Votre statut' : htmlspecialchars((string)$group['name'], ENT_QUOTES, 'UTF-8') ?></span>
           </button>
         <?php endforeach; ?>
       </div>
@@ -222,27 +289,34 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
       <div style="margin:1rem 0.75rem; padding:2.5rem 1.5rem; text-align:center; background:#ffffff; border-radius:18px; border:1px solid #e2e8f0;">
         <span class="material-symbols-outlined" style="font-size:42px; color:#ef4444; margin-bottom:0.75rem;">lock</span>
         <h3 style="font-size:1.15rem; font-weight:800; color:#0f172a; margin:0 0 0.5rem;">Cette zone est privée</h3>
-        <p style="font-size:0.85rem; color:#64748b; margin:0 0 1.25rem;">L'accès est réservé aux membres invités par l'administrateur.</p>
+        <p style="font-size:0.85rem; color:#64748b; margin:0 0 1.25rem;">Envoyez une demande d’accès ; un administrateur devra l’approuver.</p>
+        <?php if (($zoneJoinRequestStatus ?? null) === 'en_attente'): ?>
+          <p role="status" style="font-size:.85rem;color:#a15c08;font-weight:700;margin:0 0 1.25rem;">Votre demande est en attente de validation.</p>
+        <?php else: ?>
+          <form method="post" action="<?= $base ?>/zone/join" style="margin:0 0 1.25rem;">
+            <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <button type="submit" style="padding:.55rem 1rem;border:0;border-radius:8px;background:#00685f;color:#fff;font-weight:700;">Demander à rejoindre</button>
+          </form>
+        <?php endif; ?>
         <a href="<?= $base ?>/salon" style="display:inline-block; padding:0.5rem 1rem; border-radius:8px; background:#00685f; color:#ffffff; font-weight:700; text-decoration:none; font-size:0.85rem;">Retour au Salon Général</a>
       </div>
     <?php else: ?>
 
-      <!-- Compositeur In-Feed Tap Bar Mobile -->
-      <?php if ($isZoneMember): ?>
-        <div class="mobile-composer-trigger-card" id="openCreatePostModal" data-open-create-post-modal role="button" aria-label="Publier un contenu">
-          <?= renderAvatar($_SESSION['user_prenom'] ?? '', $_SESSION['user_nom'] ?? '', $sessionAvatar, 36) ?>
-          <div class="mobile-composer-input-fake">
-            Partagez un cours, question, sondage...
-          </div>
-          <button type="button" class="mobile-composer-btn-add" aria-label="Ajouter">
-            <span class="material-symbols-outlined">add_circle</span>
-          </button>
+      <section class="mobile-salon-feed-heading">
+        <div>
+          <h2>Le Salon</h2>
+          <p>Échanges académiques en direct</p>
         </div>
-      <?php else: ?>
+        <span class="material-symbols-outlined" aria-hidden="true">forum</span>
+      </section>
+
+      <?php if (!$isZoneMember): ?>
         <div style="margin:0 0.75rem 1rem; padding:0.85rem 1rem; background:rgba(0,104,95,0.06); border-radius:14px; display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
           <span style="font-size:0.82rem; color:#00685f; font-weight:600;">Rejoignez cette zone pour publier.</span>
           <form method="post" action="<?= $base ?>/zone/join" style="margin:0;">
             <input type="hidden" name="zone_id" value="<?= (int)$selectedZone['id'] ?>">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($zoneCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <button type="submit" style="background:#00685f; color:#fff; border:none; padding:4px 10px; border-radius:6px; font-weight:700; font-size:0.8rem;">Rejoindre</button>
           </form>
         </div>
@@ -250,27 +324,37 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
 
       <!-- Filtres Horizontaux Mobile (Tabs) -->
       <nav class="mobile-feed-tabs" aria-label="Filtres de publications">
-        <a href="<?= $base ?>/salon?view=latest" class="mobile-tab-pill <?= $feedView === 'latest' && !$filterType ? 'is-active' : '' ?>">
+        <a href="<?= $feedUrl(['view' => 'latest']) ?>" class="mobile-tab-pill <?= $feedView === 'latest' && !$filterType ? 'is-active' : '' ?>">
           <span class="material-symbols-outlined" style="font-size:15px;">auto_awesome</span>
           <span>Pour toi</span>
         </a>
-        <a href="<?= $base ?>/salon?view=popular" class="mobile-tab-pill <?= $feedView === 'popular' ? 'is-active' : '' ?>">
+        <a href="<?= $feedUrl(['view' => 'popular']) ?>" class="mobile-tab-pill <?= $feedView === 'popular' ? 'is-active' : '' ?>">
           <span class="material-symbols-outlined" style="font-size:15px;">trending_up</span>
           <span>Tendances</span>
         </a>
-        <a href="<?= $base ?>/salon?type=sondage" class="mobile-tab-pill <?= $filterType === 'sondage' ? 'is-active' : '' ?>">
+        <a href="<?= $feedUrl(['type' => 'sondage']) ?>" class="mobile-tab-pill <?= $filterType === 'sondage' ? 'is-active' : '' ?>">
           <span class="material-symbols-outlined" style="font-size:15px;">ballot</span>
           <span>Sondages</span>
         </a>
-        <a href="<?= $base ?>/salon?type=annonce" class="mobile-tab-pill <?= $filterType === 'annonce' ? 'is-active' : '' ?>">
+        <a href="<?= $feedUrl(['type' => 'annonce']) ?>" class="mobile-tab-pill <?= $filterType === 'annonce' ? 'is-active' : '' ?>">
           <span class="material-symbols-outlined" style="font-size:15px;">campaign</span>
           <span>Annonces</span>
         </a>
-        <a href="<?= $base ?>/salon?view=saved" class="mobile-tab-pill <?= $feedView === 'saved' ? 'is-active' : '' ?>">
+        <a href="<?= $feedUrl(['view' => 'saved']) ?>" class="mobile-tab-pill <?= $feedView === 'saved' ? 'is-active' : '' ?>">
           <span class="material-symbols-outlined" style="font-size:15px;">bookmark</span>
           <span>Sauvegardes</span>
         </a>
       </nav>
+
+      <?php if (!empty($activeTags)): ?>
+        <nav class="mobile-topic-chips" aria-label="Sujets populaires">
+          <?php foreach (array_slice($activeTags, 0, 6) as $tag): ?>
+            <a href="<?= $feedUrl(['tag' => (int)$tag['id']]) ?>" class="mobile-topic-chip<?= $selectedTag !== null && (int)$selectedTag['id'] === (int)$tag['id'] ? ' is-active' : '' ?>">
+              #<?= htmlspecialchars((string)$tag['nom']) ?>
+            </a>
+          <?php endforeach; ?>
+        </nav>
+      <?php endif; ?>
 
       <!-- Flux de Publications Mobile -->
       <section class="mobile-posts-stream" id="publicationList">
@@ -286,11 +370,16 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
           $postId = (int)$post['id'];
           $postLikes = (int)($post['likes_count'] ?? 0);
           $userLiked = !empty($post['user_liked']);
-          $postCommentsCount = (int)($post['commentaires_count'] ?? 0);
+          $postCommentsCount = (int)($post['comments_count'] ?? $post['commentaires_count'] ?? 0);
+          $canCommentOnPost = ($post['type_publication'] ?? '') === 'discussion'
+            && empty($post['commentaires_fermes']);
           $authorName = trim(($post['prenom'] ?? '') . ' ' . ($post['nom'] ?? ''));
-          $images = array_filter($postAttachments[$postId] ?? [], static fn($a) => str_starts_with((string)$a['type_mime'], 'image/'));
+          $attachments = $postAttachments[$postId] ?? [];
+          $images = array_filter($attachments, static fn($a) => str_starts_with((string)$a['type_mime'], 'image/'));
+          $files = array_filter($attachments, static fn($a) => !str_starts_with((string)$a['type_mime'], 'image/'));
+          $postPinned = ($post['statut'] ?? '') === 'epingle' || !empty($post['est_epingle']);
         ?>
-          <article class="mobile-post-card" id="publication-<?= $postId ?>" data-publication-card="<?= $postId ?>" data-live-publication-id="<?= $postId ?>">
+          <article class="mobile-post-card<?= $postPinned ? ' is-pinned' : '' ?>" id="publication-<?= $postId ?>" data-publication-card="<?= $postId ?>" data-publication-url="<?= htmlspecialchars($base . '/publication/' . $postId, ENT_QUOTES, 'UTF-8') ?>" data-live-publication-id="<?= $postId ?>" data-post-type="<?= htmlspecialchars((string)($post['type_publication'] ?? 'discussion'), ENT_QUOTES, 'UTF-8') ?>" data-comments-closed="<?= !empty($post['commentaires_fermes']) ? 'true' : 'false' ?>">
             <!-- En-tête -->
             <div class="mobile-post-header">
               <div class="mobile-post-author-wrap">
@@ -301,7 +390,7 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
                     <?= renderUserBadges(getUserBadges($post), 2) ?>
                   </div>
                   <span class="mobile-post-time">
-                    <?= htmlspecialchars(formatSalonDate($post['date_creation'])) ?>
+                    <?= htmlspecialchars($formatMobileSalonDate($post['date_creation'] ?? null)) ?>
                     <?php if (!empty($post['category_name'])): ?>
                       • #<?= htmlspecialchars($post['category_name']) ?>
                     <?php endif; ?>
@@ -310,9 +399,19 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
               </div>
 
               <!-- Menu signalement / options -->
+              <div class="mobile-post-header-actions">
+                <?php if ($postPinned): ?>
+                  <span class="mobile-post-pinned-label"><span class="material-symbols-outlined">push_pin</span>Épinglée</span>
+                <?php endif; ?>
+                <?php if (($post['type_publication'] ?? '') === 'annonce'): ?>
+                  <span class="mobile-post-type-label"><span class="material-symbols-outlined">campaign</span>Annonce</span>
+                <?php elseif (in_array($post['type_publication'] ?? '', ['sondage', 'question'], true)): ?>
+                  <span class="mobile-post-type-label is-poll"><span class="material-symbols-outlined">ballot</span>Sondage</span>
+                <?php endif; ?>
               <button type="button" class="mobile-icon-btn" style="width:30px; height:30px; background:none;" data-open-report-modal data-cible-type="publication" data-cible-id="<?= $postId ?>" data-zone-id="<?= (int)($selectedZone['id'] ?? 0) ?>" aria-label="Options">
                 <span class="material-symbols-outlined" style="font-size:18px; color:#94a3b8;">more_vert</span>
               </button>
+              </div>
             </div>
 
             <!-- Titre & Contenu -->
@@ -328,6 +427,21 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
               <div class="mobile-post-media">
                 <?php foreach ($images as $img): ?>
                   <img src="<?= $base ?>/attachment/view/<?= (int)$img['id'] ?>" alt="" loading="lazy">
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+
+            <?php if (!empty($files)): ?>
+              <div class="mobile-post-attachments">
+                <?php foreach ($files as $file): ?>
+                  <a class="mobile-post-attachment" href="<?= $base ?>/attachment/view/<?= (int)$file['id'] ?>" target="_blank" rel="noopener">
+                    <span class="material-symbols-outlined"><?= str_contains((string)$file['type_mime'], 'pdf') ? 'picture_as_pdf' : 'attach_file' ?></span>
+                    <span class="mobile-post-attachment-meta">
+                      <strong><?= htmlspecialchars((string)$file['nom_fichier']) ?></strong>
+                      <small><?= htmlspecialchars(strtoupper(pathinfo((string)$file['nom_fichier'], PATHINFO_EXTENSION) ?: 'FICHIER')) ?> · <?= number_format((int)$file['taille'] / 1048576, 1, ',', ' ') ?> Mo</small>
+                    </span>
+                    <span class="material-symbols-outlined mobile-post-attachment-download">download</span>
+                  </a>
                 <?php endforeach; ?>
               </div>
             <?php endif; ?>
@@ -353,10 +467,12 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
                 <span data-live-likes><?= $postLikes ?></span>
               </button>
 
-              <button type="button" class="mobile-action-btn" data-open-discussion data-publication-id="<?= $postId ?>" aria-label="Commentaires">
-                <span class="material-symbols-outlined" style="font-size:18px;">chat_bubble</span>
-                <span><?= $postCommentsCount ?></span>
-              </button>
+              <?php if ($canCommentOnPost): ?>
+                <a class="mobile-action-btn" href="<?= htmlspecialchars($base . '/publication/' . $postId, ENT_QUOTES, 'UTF-8') ?>" aria-label="Ouvrir la publication et commenter">
+                  <span class="material-symbols-outlined" style="font-size:18px;">chat_bubble</span>
+                  <span data-live-comment-count><?= $postCommentsCount ?></span>
+                </a>
+              <?php endif; ?>
 
               <button type="button" class="mobile-action-btn" data-toggle-save data-target-type="publication" data-target-id="<?= $postId ?>" aria-label="Sauvegarder">
                 <span class="material-symbols-outlined" style="font-size:18px;">bookmark</span>
@@ -372,6 +488,13 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
 
     <?php endif; ?>
   </main>
+
+  <?php if ($isZoneMember): ?>
+    <button type="button" class="mobile-floating-post" data-open-create-post-modal aria-label="Créer une publication">
+      <span class="material-symbols-outlined" aria-hidden="true">add</span>
+      <span>Publier</span>
+    </button>
+  <?php endif; ?>
 
   <!-- Tiroir de discussion & commentaires (Drawer bottom-sheet sur mobile) -->
   <aside id="discussionDrawer" class="campus-discussion-drawer" hidden aria-hidden="true">
@@ -400,7 +523,7 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
     </div>
   </aside>
 
-  <!-- Barre de Navigation Inférieure Mobile (Bottom Bar) -->
+  <!-- Navigation latérale mobile -->
   <?php include ROOT_PATH . '/resources/views/smartphone/partials/mobile-nav.php'; ?>
 
   <!-- Modales universelles -->
@@ -424,12 +547,37 @@ $defaultPostCategoryId = $categoryId !== null && $categoryId > 0
 
   <dialog class="story-viewer-dialog" id="storyViewerDialog" aria-label="Visionneuse de stories">
     <div class="story-viewer">
-      <div class="story-progress" id="storyProgress"></div>
+      <div class="story-progress-segments" id="storyProgress" aria-hidden="true"></div>
       <div class="story-viewer-header">
-        <div class="story-viewer-author" id="storyViewerAuthor"></div>
-        <button type="button" data-close-story-dialog aria-label="Fermer">✕</button>
+        <div class="story-viewer-author-wrap">
+          <div class="story-viewer-author-avatar" id="storyViewerAvatar"></div>
+          <div class="story-viewer-meta-col">
+            <div class="story-viewer-author-row">
+              <span class="story-viewer-author" id="storyViewerAuthor"></span>
+              <span class="story-viewer-group-pill" id="storyViewerGroup"></span>
+            </div>
+            <div class="story-viewer-subline">
+              <span class="story-viewer-counter" id="storyViewerCounter">Story 1/1</span>
+              <span class="story-viewer-dot" aria-hidden="true">·</span>
+              <span class="story-viewer-time" id="storyViewerTime"></span>
+            </div>
+          </div>
+        </div>
+        <div class="mobile-story-viewer-controls">
+          <button type="button" class="story-viewer-control" id="btn-toggle-play" aria-label="Mettre en pause la story" aria-pressed="false">
+            <span class="material-symbols-outlined" id="play-pause-icon">pause</span>
+          </button>
+          <button type="button" class="story-viewer-close-btn" data-close-story-dialog aria-label="Fermer la story">×</button>
+        </div>
       </div>
       <div class="story-viewer-content" id="storyViewerContent"></div>
+      <button type="button" class="story-viewer-nav previous" id="storyPrevious" aria-label="Story précédente">‹</button>
+      <button type="button" class="story-viewer-nav next" id="storyNext" aria-label="Story suivante">›</button>
+      <div class="story-viewer-footer">
+        <button type="button" class="story-view-count" id="storyViewersButton" hidden></button>
+        <button type="button" class="story-delete-button" id="storyDeleteButton" hidden>Supprimer</button>
+      </div>
+      <div class="story-viewers-list" id="storyViewersList" hidden></div>
     </div>
   </dialog>
 

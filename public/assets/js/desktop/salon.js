@@ -1,5 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
             const baseUrl = document.body.dataset.baseUrl || "";
+    let openDiscussionDrawer;
 
             document.querySelectorAll("[data-history-back]").forEach((link) => {
                 link.addEventListener("click", (event) => {
@@ -155,6 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const postContent = document.getElementById("salonPostContent");
             const postCategory = document.getElementById("modalCategorySelect");
             const submitPostButton = document.getElementById("submitPostBtn");
+            const composerScopeName = document.getElementById("composerScopeName");
             const pollOptionsFields = document.getElementById("pollOptionsFields");
             const pollOptionsList = document.getElementById("pollOptionsList");
 
@@ -169,6 +171,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const quickAddPoll = document.getElementById("quickAddPoll");
             let modalOpener = null;
 
+            const updateComposerScopeName = () => {
+                if (!postCategory || !composerScopeName) return;
+                const selectedOption = postCategory.selectedOptions[0];
+                composerScopeName.textContent = selectedOption?.dataset.zoneName || selectedOption?.textContent.trim() || "Choisir un salon";
+            };
+
             const updatePostSubmitState = () => {
                 if (!submitPostButton || !postTitle || !postContent || !postCategory) return;
                 const pollChoices = Array.from(postForm?.querySelectorAll("input[name='options[]']:not(:disabled)") || [])
@@ -180,6 +188,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             postForm?.addEventListener("input", updatePostSubmitState);
             postForm?.addEventListener("change", updatePostSubmitState);
+            postCategory?.addEventListener("change", updateComposerScopeName);
+            updateComposerScopeName();
 
             document.querySelectorAll(".epi-search-input").forEach((input) => {
                 input.addEventListener("keydown", (event) => {
@@ -322,6 +332,35 @@ document.addEventListener("DOMContentLoaded", () => {
                         updatePollComposer();
                     }
                 });
+            });
+
+            modal?.querySelectorAll("[data-composer-attachment]").forEach((button) => {
+                button.addEventListener("click", () => {
+                    if (!attachmentInput) return;
+                    attachmentInput.accept = button.dataset.composerAttachment === "image"
+                        ? "image/*"
+                        : ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip";
+                    attachmentInput.click();
+                });
+            });
+            modal?.querySelector("[data-open-poll-composer]")?.addEventListener("click", () => {
+                modal.querySelector('[data-type-target="question"]')?.click();
+                pollOptionsFields?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+            modal?.querySelector("[data-insert-code-snippet]")?.addEventListener("click", () => {
+                if (!postContent) return;
+                const start = postContent.selectionStart;
+                const end = postContent.selectionEnd;
+                const contentBefore = postContent.value.slice(0, start);
+                const contentAfter = postContent.value.slice(end);
+                const separatorBefore = contentBefore && !contentBefore.endsWith("\n") ? "\n" : "";
+                const separatorAfter = contentAfter && !contentAfter.startsWith("\n") ? "\n" : "";
+                const snippet = `${separatorBefore}\`\`\`\n\n\`\`\`${separatorAfter}`;
+                postContent.setRangeText(snippet, start, end, "end");
+                const cursor = start + separatorBefore.length + 4;
+                postContent.setSelectionRange(cursor, cursor);
+                postContent.focus();
+                updatePostSubmitState();
             });
 
             // Actualisation dynamique du fil
@@ -469,7 +508,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (postForm) {
                 postForm.addEventListener("submit", async(event) => {
                     event.preventDefault();
-                    const submitButton = postForm.querySelector("button[type='submit']");
+                    const submitButton = submitPostButton;
                     const feedback = document.getElementById("salonPostFeedback");
                     if (submitButton) submitButton.disabled = true;
                     if (feedback) feedback.textContent = "";
@@ -494,6 +533,10 @@ document.addEventListener("DOMContentLoaded", () => {
                             throw new Error(result.message || "La publication n'a pas pu être enregistrée.");
                         }
                         postForm.reset();
+                        updateComposerScopeName();
+                        modal?.querySelectorAll("[data-type-target]").forEach((button) => {
+                            button.classList.toggle("is-active", button.dataset.typeTarget === (publicationType?.value || "discussion"));
+                        });
                         renderAttachmentPreview();
                         updatePollComposer();
                         updatePostSubmitState();
@@ -580,7 +623,7 @@ document.addEventListener("DOMContentLoaded", () => {
             document.addEventListener("click", async(event) => {
                 const replyToggle = event.target.closest(".publication-reply-toggle");
                 if (replyToggle) {
-                    const form = replyToggle.closest(".publication-comment")?.querySelector(".publication-reply-form");
+                    const form = replyToggle.closest(".publication-comment, .mobile-publication-comment")?.querySelector(".publication-reply-form");
                     if (form) {
                         const isOpening = form.hidden;
                         form.hidden = !isOpening;
@@ -591,8 +634,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
 
                 const publicationCard = event.target.closest("[data-publication-card]");
-                if (publicationCard && !event.target.closest("a, button, form, input, textarea, select, label")) {
-                    window.location.href = `${baseUrl}/publication/${encodeURIComponent(publicationCard.dataset.publicationCard)}`;
+                if (publicationCard && !event.target.closest("a, button, form, input, textarea, select, label, .story-bubble, .campus-attachment-item, .post-attachment-chip")) {
+                    const pubId = publicationCard.dataset.publicationCard;
+                    if (document.body.classList.contains("mobile-app") && pubId) {
+                        window.location.assign(publicationCard.dataset.publicationUrl || `${baseUrl}/publication/${pubId}`);
+                        return;
+                    }
+                    if (publicationCard.dataset.postType === "discussion" && pubId && openDiscussionDrawer) {
+                        openDiscussionDrawer(pubId);
+                    }
                     return;
                 }
 
@@ -967,6 +1017,8 @@ document.addEventListener("DOMContentLoaded", () => {
                         results.forEach((result) => {
                                     const card = document.createElement("article");
                                     card.className = "epi-post-card";
+                                    card.dataset.publicationCard = result.id;
+                                    card.dataset.postType = "discussion";
                                     const files = result.files.length ?
                                         `<div class="epi-media-container">${result.files.map((file) => {
           const isImage = String(file.type || "").startsWith("image/");
@@ -987,15 +1039,15 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
         <h2 class="epi-post-title">
-          <a href="${baseUrl}/publication/${result.id}">${escapeHtml(result.title)}</a>
+          <button type="button" class="post-title-link" data-open-drawer-discussion="${result.id}" style="background:none;border:none;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-align:left;">${escapeHtml(result.title)}</button>
         </h2>
         <div class="epi-post-body">${escapeHtml(result.excerpt)}</div>
         ${files}
         <div class="epi-card-actions">
-          <a class="epi-pill-btn post-discussion-button" href="${baseUrl}/publication/${result.id}">
+          <button type="button" class="epi-pill-btn post-discussion-button" data-open-drawer-discussion="${result.id}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             <span>${result.comments} commentaires</span>
-          </a>
+          </button>
         </div>`;
         section.appendChild(card);
       });
@@ -1154,7 +1206,7 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   };
 
-  const openDiscussionDrawer = async (publicationId) => {
+  openDiscussionDrawer = async (publicationId) => {
     if (!commentsDrawer) return;
 
     // Vérifier si la publication autorise les commentaires (type = discussion)
@@ -1175,6 +1227,16 @@ document.addEventListener("DOMContentLoaded", () => {
     commentsDrawer.hidden = false;
     commentsDrawer.classList.add("is-open");
     drawerPublicationIdInput.value = publicationId;
+
+    // Mise à jour de l'URL sans rechargement de page
+    if (window.history && window.history.replaceState) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("discussion", publicationId);
+        window.history.replaceState({}, document.title, url.toString());
+      } catch (e) {}
+    }
+
     if (drawerFullViewLink) {
       drawerFullViewLink.href = `${baseUrl}/publication/${publicationId}`;
     }
@@ -1315,6 +1377,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!commentsDrawer) return;
     commentsDrawer.classList.remove("is-open");
     document.querySelectorAll(".campus-post-card.is-active-discussion").forEach(el => el.classList.remove("is-active-discussion"));
+
+    // Nettoyage de l'URL sans rechargement de page
+    if (window.history && window.history.replaceState) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("discussion");
+        url.searchParams.delete("publication");
+        window.history.replaceState({}, document.title, url.toString());
+      } catch (e) {}
+    }
+
     setTimeout(() => {
       if (!commentsDrawer.classList.contains("is-open")) {
         commentsDrawer.hidden = true;

@@ -428,6 +428,90 @@ class AdminController {
         require_once ROOT_PATH . '/resources/views/desktop/admin/categories.php';
     }
 
+    public function zones(): void {
+        global $baseUrl, $base, $assetBase, $asset;
+
+        if (empty($_SESSION['admin_zones_csrf'])) {
+            $_SESSION['admin_zones_csrf'] = bin2hex(random_bytes(32));
+        }
+        $csrfToken = $_SESSION['admin_zones_csrf'];
+        try {
+            $zones = $this->salonModel->getAdminZoneOverview();
+        } catch (PDOException $exception) {
+            error_log('Chargement des zones administratives impossible : ' . $exception->getMessage());
+            http_response_code(503);
+            exit('Les zones ne peuvent pas être chargées. Vérifiez la base de données et les migrations.');
+        }
+
+        $activeAdminPage = 'zones';
+        require ROOT_PATH . '/resources/views/desktop/admin/zones.php';
+    }
+
+    public function zoneAction(): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            header('Allow: POST');
+            http_response_code(405);
+            exit('Méthode non autorisée.');
+        }
+        $token = (string)($_POST['csrf_token'] ?? '');
+        if (empty($_SESSION['admin_zones_csrf'])
+            || !hash_equals((string)$_SESSION['admin_zones_csrf'], $token)) {
+            http_response_code(403);
+            exit('Votre session a expiré. Rechargez la page puis réessayez.');
+        }
+
+        $action = (string)($_POST['action'] ?? '');
+        $zoneId = (int)($_POST['zone_id'] ?? 0);
+        try {
+            if ($action === 'create') {
+                $name = trim((string)($_POST['nom'] ?? ''));
+                $type = (string)($_POST['type_zone'] ?? 'generale');
+                $visibility = (string)($_POST['visibilite'] ?? 'public');
+                $description = trim((string)($_POST['description'] ?? ''));
+                if ($name === ''
+                    || !in_array($type, ['generale', 'filiere', 'professeurs', 'delegation'], true)
+                    || !in_array($visibility, ['public', 'prive'], true)) {
+                    throw new InvalidArgumentException('Le nom, le type ou la visibilité de la zone officielle est invalide.');
+                }
+                $newZoneId = $this->salonModel->createZone(
+                    $name,
+                    $type,
+                    $description,
+                    (int)$_SESSION['user_id'],
+                    $visibility
+                );
+                if (!$newZoneId) {
+                    throw new RuntimeException('La zone n’a pas pu être créée.');
+                }
+                $_SESSION['flash_success'] = 'La zone officielle a été créée.';
+            } elseif ($action === 'activate' || $action === 'archive') {
+                $this->salonModel->setZoneActiveAsAdministrator(
+                    (int)$_SESSION['user_id'],
+                    $zoneId,
+                    $action === 'activate'
+                );
+                $_SESSION['flash_success'] = $action === 'activate'
+                    ? 'La zone a été réactivée.'
+                    : 'La zone a été archivée.';
+            } elseif ($action === 'delete') {
+                $this->salonModel->deleteManagedZone((int)$_SESSION['user_id'], $zoneId);
+                $_SESSION['flash_success'] = 'La zone et ses contenus associés ont été supprimés.';
+            } else {
+                throw new InvalidArgumentException('Action sur la zone invalide.');
+            }
+        } catch (InvalidArgumentException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        } catch (PDOException $exception) {
+            error_log('Action administrative sur une zone impossible : ' . $exception->getMessage());
+            $_SESSION['flash_error'] = 'La modification de la zone n’a pas pu être enregistrée.';
+        } catch (RuntimeException $exception) {
+            $_SESSION['flash_error'] = $exception->getMessage();
+        }
+
+        header('Location: ' . url('admin/zones'));
+        exit;
+    }
+
     public function tagAction(): void {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             header('Allow: POST');
@@ -614,7 +698,14 @@ class AdminController {
         }
 
         if ($zoneId > 0) {
-            $catId = $this->salonModel->createCategory($zoneId, $nom, null, $description, $ordre);
+            $catId = $this->salonModel->createCategory(
+                $zoneId,
+                $nom,
+                null,
+                $description,
+                $ordre,
+                (int)($_SESSION['user_id'] ?? 0)
+            );
             if ($catId) {
                 $msg = "Le salon d'échange \"#{$nom}\" a été créé avec succès.";
                 if ($isAjax) {

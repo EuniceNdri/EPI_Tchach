@@ -68,6 +68,18 @@ CREATE TABLE utilisateurs (
     FOREIGN KEY (annee_scolaire_id) REFERENCES annees_scolaires(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE password_reset_codes (
+    user_id         INT UNSIGNED PRIMARY KEY,
+    code_hash       VARCHAR(255) NOT NULL,
+    attempts        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    expires_at      DATETIME NOT NULL,
+    last_sent_at    DATETIME NOT NULL,
+    verified_at     DATETIME DEFAULT NULL,
+    CONSTRAINT fk_password_reset_codes_user
+        FOREIGN KEY (user_id) REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    INDEX idx_password_reset_codes_expiration (expires_at)
+) ENGINE=InnoDB;
+
 -- ============================================================
 -- 3. BINOMAGES (MENTORAT)
 -- ============================================================
@@ -205,6 +217,7 @@ CREATE TABLE publications (
     type_publication    ENUM('discussion','annonce','sondage') NOT NULL DEFAULT 'discussion',
     statut              ENUM('ouvert','resolu','ferme','epingle') NOT NULL DEFAULT 'ouvert',
     commentaires_fermes BOOLEAN NOT NULL DEFAULT FALSE,
+    est_epingle         BOOLEAN NOT NULL DEFAULT FALSE,
     est_signale         BOOLEAN NOT NULL DEFAULT FALSE,
     date_creation       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_modification   DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,

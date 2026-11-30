@@ -155,7 +155,7 @@ $roleLabels = [
             <span>•</span>
             <time datetime="<?= htmlspecialchars((string)$publication['date_creation']) ?>"><?= htmlspecialchars(date('d/m/Y à H:i', strtotime((string)$publication['date_creation']))) ?></time>
           </div>
-          <?php if ($publication['statut'] === 'epingle'): ?><span class="epi-status-pill is-pinned">📌 Épinglée</span><?php endif; ?>
+          <?php if ($publication['statut'] === 'epingle' || !empty($publication['est_epingle'])): ?><span class="epi-status-pill is-pinned">📌 Épinglée</span><?php endif; ?>
           <?php if ($publication['statut'] === 'resolu'): ?><span class="epi-status-pill is-solved">✓ Résolue</span><?php endif; ?>
         </div>
         <div class="publication-detail-author" style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem;">
@@ -412,6 +412,7 @@ $roleLabels = [
                     <strong><?= htmlspecialchars($commentName) ?></strong>
                     <?= renderUserBadges(getUserBadges($comment), 1) ?>
                     <time datetime="<?= htmlspecialchars((string)$comment['date_creation']) ?>"><?= htmlspecialchars(date('d/m/Y à H:i', strtotime((string)$comment['date_creation']))) ?></time>
+                    <?php if (!empty($comment['est_epingle'])): ?><span class="epi-status-pill is-pinned">📌 Épinglé</span><?php endif; ?>
                     <?php if (!empty($comment['est_solution'])): ?><span class="epi-status-pill is-solved">✓ Solution</span><?php endif; ?>
                   </div>
                   <p><?= nl2br(htmlspecialchars((string)$comment['contenu'])) ?></p>

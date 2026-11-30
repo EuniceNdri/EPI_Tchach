@@ -25,7 +25,7 @@ $currentUserName = trim((string)($_SESSION['user_prenom'] ?? 'Étudiant') . ' ' 
 $userPrenom = (string)($_SESSION['user_prenom'] ?? 'Étudiant');
 $userNom = (string)($_SESSION['user_nom'] ?? '');
 $userRole = strtolower((string)($_SESSION['user_role'] ?? 'etudiant'));
-$userFiliere = (string)($_SESSION['filiere'] ?? 'Informatique');
+$userFiliere = trim((string)($_SESSION['user_filiere'] ?? $_SESSION['filiere'] ?? ''));
 $currentUserAvatar = !empty($_SESSION['user_avatar'])
   ? url('public/' . ltrim((string)$_SESSION['user_avatar'], '/'))
   : '';
@@ -252,7 +252,7 @@ if (!empty($messages)) {
               <?= htmlspecialchars($userPrenom . ' ' . mb_substr($userNom, 0, 1) . '.') ?>
             </span>
             <span class="font-label-sm text-[10px] text-on-surface-variant">
-              <?= htmlspecialchars(ucfirst($userRole)) ?> • <?= htmlspecialchars($userFiliere) ?>
+              <?= htmlspecialchars(ucfirst($userRole)) ?><?= $userFiliere !== '' ? ' • ' . htmlspecialchars($userFiliere) : '' ?>
             </span>
           </div>
           <span class="material-symbols-outlined text-outline text-lg transition-transform group-hover:translate-x-0.5">chevron_right</span>
@@ -499,7 +499,8 @@ if (!empty($messages)) {
           $friendName = trim($selectedFriend['prenom'] . ' ' . $selectedFriend['nom']);
           $friendAvatar = !empty($selectedFriend['avatar_url']) ? url('public/' . ltrim((string)$selectedFriend['avatar_url'], '/')) : '';
           $friendRole = $roleLabels[$selectedFriend['role']] ?? ucfirst((string)$selectedFriend['role']);
-          $friendFiliere = !empty($selectedFriend['filiere']) ? $selectedFriend['filiere'] : 'Licence Informatique';
+          $friendFiliere = !empty($selectedFriend['filiere']) ? $selectedFriend['filiere'] : 'Filière non renseignée';
+          $friendModules = array_filter(array_map('trim', explode(',', (string)($selectedFriend['modules_enseignes'] ?? ''))));
         ?>
           <!-- Barre d'En-tête Active -->
           <header class="h-16 px-space-md bg-surface-container-lowest flex items-center justify-between shadow-[0_1px_6px_rgba(0,0,0,0.03)] z-10 shrink-0 border-b border-surface-container/60" id="chat-header">
@@ -512,7 +513,6 @@ if (!empty($messages)) {
                     <?= htmlspecialchars(strtoupper(mb_substr($selectedFriend['prenom'], 0, 1))) ?>
                   </div>
                 <?php endif; ?>
-                <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-primary rounded-full ring-2 ring-surface-container-lowest"></span>
               </div>
               <div class="flex flex-col min-w-0">
                 <div class="flex items-center gap-space-xs flex-wrap">
@@ -525,8 +525,7 @@ if (!empty($messages)) {
                   <?php endif; ?>
                 </div>
                 <span class="font-body-sm text-[11px] text-primary flex items-center gap-1 font-medium truncate" id="header-contact-status">
-                  <span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
-                  En ligne • <?= htmlspecialchars($friendFiliere) ?>
+                  <?= htmlspecialchars($friendFiliere) ?>
                 </span>
               </div>
             </div>
@@ -861,17 +860,12 @@ if (!empty($messages)) {
                   <?= htmlspecialchars(strtoupper(mb_substr($selectedFriend['prenom'], 0, 1))) ?>
                 </div>
               <?php endif; ?>
-              <span class="absolute bottom-0 right-0 w-5 h-5 bg-primary rounded-full ring-4 ring-surface-container-lowest"></span>
             </div>
 
             <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface"><?= htmlspecialchars($friendName) ?></h3>
-            <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5"><?= htmlspecialchars($friendFiliere) ?> • EPI</p>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5"><?= htmlspecialchars($friendFiliere) ?></p>
 
             <div class="mt-space-md flex items-center gap-2 flex-wrap justify-center">
-              <div class="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold flex items-center gap-1 shadow-sm">
-                <span class="material-symbols-outlined text-base text-secondary">local_fire_department</span>
-                <span><?= !empty($selectedFriend['karma']) ? (int)$selectedFriend['karma'] : '320' ?> Karma</span>
-              </div>
               <span class="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm font-semibold">
                 <?= htmlspecialchars($friendRole) ?>
               </span>
@@ -880,10 +874,13 @@ if (!empty($messages)) {
             <div class="w-full mt-space-lg text-left">
               <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Matières & Compétences</span>
               <div class="flex flex-wrap gap-1.5 mt-space-sm">
-                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Algorithmique</span>
-                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Bases de données</span>
-                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Python 3</span>
-                <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Réseaux TCP/IP</span>
+                <?php if ($friendModules): ?>
+                  <?php foreach ($friendModules as $module): ?>
+                    <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium"><?= htmlspecialchars($module) ?></span>
+                  <?php endforeach; ?>
+                <?php else: ?>
+                  <span class="text-xs text-outline">Aucune compétence renseignée.</span>
+                <?php endif; ?>
               </div>
             </div>
 
@@ -962,8 +959,11 @@ if (!empty($messages)) {
             </div>
             <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface"><?= htmlspecialchars($selectedGroup['name']) ?></h3>
             <span class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-xs font-bold mt-1">
-              Groupe officiel · <?= count($groupMembers) ?> participants
+              Groupe de zone · <?= count($groupMembers) ?> membres
             </span>
+            <?php if (!empty($selectedGroup['description'])): ?>
+              <p class="w-full mt-3 text-xs leading-relaxed text-on-surface-variant text-left"><?= nl2br(htmlspecialchars((string)$selectedGroup['description'], ENT_QUOTES, 'UTF-8')) ?></p>
+            <?php endif; ?>
 
             <div class="w-full mt-space-lg text-left">
               <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Membres de la promotion</span>
@@ -977,7 +977,7 @@ if (!empty($messages)) {
                     </div>
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-on-surface truncate"><?= htmlspecialchars($mName) ?></p>
-                      <span class="text-[10px] text-outline"><?= htmlspecialchars($roleLabels[$member['role']] ?? ucfirst((string)$member['role'])) ?></span>
+                      <span class="text-[10px] text-outline"><?= !empty($member['is_zone_admin']) ? 'Administrateur de zone · ' : '' ?><?= htmlspecialchars($roleLabels[$member['role']] ?? ucfirst((string)$member['role'])) ?></span>
                     </div>
                   </div>
                 <?php endforeach; ?>
@@ -1152,7 +1152,11 @@ if (!empty($messages)) {
       if (friend) {
         const friendName = (friend.prenom + ' ' + friend.nom).trim();
         const friendAvatar = friend.avatar_url ? (baseUrl + '/public/' + friend.avatar_url.replace(/^\//, '')) : '';
-        const friendFiliere = friend.filiere || 'Campus';
+        const friendFiliere = friend.filiere || 'Filière non renseignée';
+        const friendModules = String(friend.modules_enseignes || '')
+          .split(',')
+          .map((module) => module.trim())
+          .filter(Boolean);
 
         // 1. Mise à jour de l'en-tête
         let headerHtml = `
@@ -1160,7 +1164,6 @@ if (!empty($messages)) {
             <div class="flex items-center gap-space-md min-w-0 cursor-pointer group" id="toggle-info-btn" onclick="togglePanel()">
               <div class="relative shrink-0">
                 ${friendAvatar ? `<img class="w-10 h-10 rounded-2xl object-cover shadow-sm ring-1 ring-primary/20" alt="${friendName}" src="${friendAvatar}"/>` : `<div class="w-10 h-10 rounded-2xl bg-primary text-on-primary flex items-center justify-center font-bold text-sm shadow-sm">${friend.prenom.charAt(0).toUpperCase()}</div>`}
-                <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-primary rounded-full ring-2 ring-surface-container-lowest"></span>
               </div>
               <div class="flex flex-col min-w-0">
                 <div class="flex items-center gap-space-xs flex-wrap">
@@ -1168,8 +1171,7 @@ if (!empty($messages)) {
                   ${friend.binome_role ? `<span class="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-label-sm text-[11px] font-semibold hidden sm:inline-block">${friend.binome_role === 'mentor' ? '🎓 Mentor' : '🌱 Mentoré'}</span>` : ''}
                 </div>
                 <span class="font-body-sm text-[11px] text-primary flex items-center gap-1 font-medium truncate">
-                  <span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
-                  En ligne • ${escapeHtml(friendFiliere)}
+                  ${escapeHtml(friendFiliere)}
                 </span>
               </div>
             </div>
@@ -1285,22 +1287,15 @@ if (!empty($messages)) {
             <div class="p-space-lg flex flex-col items-center text-center chat-fade-in">
               <div class="relative mb-space-md">
                 ${friendAvatar ? `<img class="w-24 h-24 rounded-3xl object-cover shadow-md ring-2 ring-primary/20" src="${friendAvatar}"/>` : `<div class="w-24 h-24 rounded-3xl bg-primary text-on-primary flex items-center justify-center font-bold text-3xl shadow-md">${friend.prenom.charAt(0).toUpperCase()}</div>`}
-                <span class="absolute bottom-0 right-0 w-5 h-5 bg-primary rounded-full ring-4 ring-surface-container-lowest"></span>
               </div>
               <h3 class="font-headline-sm text-headline-sm font-bold text-on-surface">${escapeHtml(friendName)}</h3>
-              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${escapeHtml(friendFiliere)} • EPI</p>
-              <div class="mt-space-md flex items-center gap-2 flex-wrap justify-center">
-                <div class="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold flex items-center gap-1 shadow-sm">
-                  <span class="material-symbols-outlined text-base text-secondary">local_fire_department</span>
-                  <span>${friend.karma || '320'} Karma</span>
-                </div>
-              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">${escapeHtml(friendFiliere)}</p>
               <div class="w-full mt-space-lg text-left">
                 <span class="font-label-sm text-label-sm uppercase tracking-wider text-outline font-bold">Matières & Compétences</span>
                 <div class="flex flex-wrap gap-1.5 mt-space-sm">
-                  <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Algorithmique</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Bases de données</span>
-                  <span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">Python 3</span>
+                  ${friendModules.length
+                    ? friendModules.map((module) => `<span class="px-2.5 py-1 rounded-lg bg-surface-container-low text-on-surface font-label-sm text-xs font-medium">${escapeHtml(module)}</span>`).join('')
+                    : '<span class="text-xs text-outline">Aucune compétence renseignée.</span>'}
                 </div>
               </div>
               <div class="w-full grid grid-cols-2 gap-space-sm mt-space-lg">

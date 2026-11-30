@@ -336,6 +336,18 @@ class PublicationController {
         $userId = (int)$_SESSION['user_id'];
         $publicationId = (int)($_POST['publication_id'] ?? 0);
         $contenu = trim($_POST['contenu'] ?? '');
+        $parentCommentId = 0;
+        if (isset($_POST['parent_comment_id']) && $_POST['parent_comment_id'] !== '') {
+            $rawParentCommentId = $_POST['parent_comment_id'];
+            $validatedParentCommentId = is_scalar($rawParentCommentId)
+                ? filter_var($rawParentCommentId, FILTER_VALIDATE_INT)
+                : false;
+            if ($validatedParentCommentId === false || $validatedParentCommentId <= 0) {
+                $this->respondError('Le commentaire auquel vous répondez est invalide.');
+                return;
+            }
+            $parentCommentId = $validatedParentCommentId;
+        }
         if (!$this->pdo || $publicationId <= 0) {
             $this->respondError('Publication introuvable.');
             return;
@@ -364,6 +376,21 @@ class PublicationController {
             || !$canAccess) {
             $this->respondError('Les commentaires ne sont pas disponibles pour cette publication.');
             return;
+        }
+        if ($parentCommentId > 0) {
+            $parentStatement = $this->pdo->prepare(
+                'SELECT id FROM commentaires
+                 WHERE id = :parent_id AND publication_id = :publication_id AND est_signale = 0
+                 LIMIT 1'
+            );
+            $parentStatement->execute([
+                'parent_id' => $parentCommentId,
+                'publication_id' => $publicationId,
+            ]);
+            if (!$parentStatement->fetchColumn()) {
+                $this->respondError('Le commentaire auquel vous répondez est introuvable.');
+                return;
+            }
         }
 
         try {
@@ -399,12 +426,13 @@ class PublicationController {
         try {
             $this->pdo->beginTransaction();
             $stmt = $this->pdo->prepare("
-            INSERT INTO commentaires (publication_id, utilisateur_id, contenu, est_signale, date_creation)
-            VALUES (:pub_id, :user_id, :contenu, :est_signale, NOW())
+            INSERT INTO commentaires (publication_id, parent_comment_id, utilisateur_id, contenu, est_signale, date_creation)
+            VALUES (:pub_id, :parent_comment_id, :user_id, :contenu, :est_signale, NOW())
             ");
 
             $stmt->execute([
             'pub_id'      => $publicationId,
+            'parent_comment_id' => $parentCommentId > 0 ? $parentCommentId : null,
             'user_id'     => $userId,
             'contenu'     => $contenuFinal,
             'est_signale' => $estSignale
@@ -432,6 +460,7 @@ class PublicationController {
 
             $this->respondSuccess('Commentaire ajouté avec succès.', [
                 'id' => $commentId,
+                'parent_comment_id' => $parentCommentId > 0 ? $parentCommentId : null,
                 'contenu' => $contenuFinal,
                 'date_creation' => 'À l\'instant',
                 'author_id' => $userId,
@@ -471,7 +500,7 @@ class PublicationController {
 
         $statement = $this->pdo->prepare("
             SELECT publication.id, publication.titre, publication.contenu, publication.date_creation,
-                   publication.zone_id, publication.categorie_id, publication.est_signale, publication.commentaires_fermes,
+                   publication.zone_id, publication.categorie_id, publication.est_signale, publication.est_epingle, publication.commentaires_fermes,
                    author.id AS author_id, author.prenom, author.nom, author.role AS author_role, author.avatar_url AS author_avatar,
                    category.nom AS category_name, zone.nom AS zone_name
             FROM publications publication
@@ -503,7 +532,7 @@ class PublicationController {
         }
 
         $comments = $this->pdo->prepare("
-            SELECT comment.id, comment.contenu, comment.date_creation, comment.est_solution,
+            SELECT comment.id, comment.parent_comment_id, comment.contenu, comment.date_creation, comment.est_solution, comment.est_epingle,
                    author.id AS author_id, author.prenom, author.nom, author.role AS author_role, author.avatar_url AS author_avatar,
                    COUNT(reaction.id) AS likes_count,
                    MAX(reaction.type_reaction) AS user_reaction,
@@ -515,9 +544,9 @@ class PublicationController {
              AND reaction.cible_id = comment.id
             WHERE comment.publication_id = :publication_id
               AND comment.est_signale = 0
-            GROUP BY comment.id, comment.contenu, comment.date_creation, comment.est_solution,
+            GROUP BY comment.id, comment.parent_comment_id, comment.contenu, comment.date_creation, comment.est_solution, comment.est_epingle,
                      author.id, author.prenom, author.nom, author.role, author.avatar_url
-            ORDER BY comment.est_solution DESC, likes_count DESC, comment.date_creation ASC
+            ORDER BY comment.est_epingle DESC, comment.est_solution DESC, likes_count DESC, comment.date_creation ASC
         ");
         $comments->execute(['publication_id' => $publicationId, 'user_id' => $userId]);
 
@@ -667,7 +696,7 @@ class PublicationController {
         $statement = $this->pdo->prepare("
             SELECT publication.id, publication.titre, publication.contenu, publication.date_creation,
                    publication.zone_id, publication.categorie_id, publication.type_publication, publication.statut,
-                   publication.commentaires_fermes, publication.est_signale,
+                   publication.commentaires_fermes, publication.est_signale, publication.est_epingle,
                    author.id AS author_id, author.prenom, author.nom, author.role AS author_role, author.avatar_url,
                    category.nom AS category_name, zone.id AS zone_id, zone.nom AS zone_name,
                    (SELECT COUNT(*) FROM reactions r WHERE r.type_cible = 'publication' AND r.cible_id = publication.id) AS likes_count,
@@ -702,10 +731,10 @@ class PublicationController {
         $publicationMentions = $this->publicationMetadata->getPublicationMentions([$publicationId])[$publicationId] ?? [];
 
         $commentsStatement = $this->pdo->prepare("
-            SELECT comment.id, comment.parent_comment_id, comment.contenu, comment.date_creation, comment.est_solution,
+            SELECT comment.id, comment.parent_comment_id, comment.contenu, comment.date_creation, comment.est_solution, comment.est_epingle,
                    author.id AS author_id, author.prenom, author.nom, author.avatar_url, author.role AS author_role,
                    COUNT(reaction.id) AS likes_count,
-                   MAX(reaction.type_reaction) AS user_reaction,
+                   MAX(CASE WHEN reaction.utilisateur_id = :reaction_user_id THEN reaction.type_reaction END) AS user_reaction,
                    MAX(reaction.utilisateur_id = :user_id) AS user_liked
             FROM commentaires comment
             JOIN utilisateurs author ON author.id = comment.utilisateur_id
@@ -714,11 +743,15 @@ class PublicationController {
              AND reaction.cible_id = comment.id
             WHERE comment.publication_id = :publication_id
               AND comment.est_signale = 0
-            GROUP BY comment.id, comment.parent_comment_id, comment.contenu, comment.date_creation, comment.est_solution,
+            GROUP BY comment.id, comment.parent_comment_id, comment.contenu, comment.date_creation, comment.est_solution, comment.est_epingle,
                      author.id, author.prenom, author.nom, author.avatar_url, author.role
-            ORDER BY comment.est_solution DESC, comment.date_creation ASC
+            ORDER BY comment.est_epingle DESC, comment.est_solution DESC, comment.date_creation ASC
         ");
-        $commentsStatement->execute(['publication_id' => $publicationId, 'user_id' => $userId]);
+        $commentsStatement->execute([
+            'publication_id' => $publicationId,
+            'reaction_user_id' => $userId,
+            'user_id' => $userId,
+        ]);
         $comments = $commentsStatement->fetchAll(PDO::FETCH_ASSOC);
 
         $attachments = $this->pdo->prepare("
@@ -768,7 +801,7 @@ class PublicationController {
         $socialModel = new Social($this->pdo);
         $unreadMessagesCount = $socialModel->getUnreadMessageCount($userId);
 
-        if (!$this->isAjaxRequest()) {
+        if (!$this->isAjaxRequest() && !isMobileDevice()) {
             header('Location: ' . url('salon?discussion=' . $publicationId));
             exit;
         }

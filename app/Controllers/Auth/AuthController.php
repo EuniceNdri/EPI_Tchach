@@ -27,14 +27,63 @@ class AuthController {
         $this->userModel = new User();
     }
 
-    private function renderAuthView(string $view): void {
+    private function renderAuthView(string $view, array $data): void {
         $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
         $device = preg_match('/(?:iphone|ipod|windows phone|blackberry|opera mini|mobile|android.*mobile)/i', $userAgent)
             ? 'smartphone'
             : 'desktop';
 
         header('Vary: User-Agent');
+        extract($data, EXTR_SKIP);
         require_once ROOT_PATH . '/resources/views/' . $device . '/auth/' . $view . '.php';
+    }
+
+    private function sendPasswordResetCode(string $email, string $code): bool {
+        global $baseUrl;
+        $environment = $GLOBALS['env'] ?? [];
+        $from = getenv('MAIL_FROM') ?: ($environment['MAIL_FROM'] ?? '');
+        if ($from === '') {
+            $host = parse_url((string) $baseUrl, PHP_URL_HOST) ?: 'localhost';
+            $from = 'no-reply@' . $host;
+        }
+        if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('L’adresse d’expédition des e-mails est invalide.');
+        }
+
+        $subject = 'Votre code de réinitialisation EPI Tchach';
+        $body = "Bonjour,\n\n"
+            . "Votre code de vérification est : {$code}\n\n"
+            . "Ce code expire dans 10 minutes et ne peut être utilisé qu’une seule fois. "
+            . "Ne le communiquez à personne.\n\n"
+            . "Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.\n\n"
+            . "EPI Tchach";
+        $headers = [
+            'From: EPI Tchach <' . $from . '>',
+            'Content-Type: text/plain; charset=UTF-8',
+            'X-Mailer: PHP/' . PHP_VERSION,
+        ];
+
+        return mail($email, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, implode("\r\n", $headers));
+    }
+
+    private function clearPasswordResetSession(): void {
+        unset(
+            $_SESSION['password_reset_user_id'],
+            $_SESSION['password_reset_email'],
+            $_SESSION['password_reset_verified_at']
+        );
+    }
+
+    private function persistSession(): void {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+    }
+
+    private function passwordResetSessionIsVerified(): bool {
+        return !empty($_SESSION['password_reset_user_id'])
+            && !empty($_SESSION['password_reset_verified_at'])
+            && (int) $_SESSION['password_reset_verified_at'] >= time() - 600;
     }
 
     /**
@@ -46,11 +95,19 @@ class AuthController {
         $fieldErrors = [];
         $success = $_SESSION['flash_success'] ?? '';
         unset($_SESSION['flash_success']);
+        $inviteToken = (string)($_GET['zone_invite_token'] ?? $_POST['zone_invite_token'] ?? '');
+        if (preg_match('/^[a-f0-9]{64}$/', $inviteToken)) {
+            $_SESSION['pending_zone_invite_token'] = $inviteToken;
+        }
 
         // Si l'utilisateur est déjà connecté, rediriger selon son rôle
         if (!empty($_SESSION['user_id'])) {
             $currentRole = strtolower(trim($_SESSION['user_role'] ?? 'etudiant'));
-            $destination = ($currentRole === 'administrateur' || $currentRole === 'admin') ? url('admin') : url('salon');
+            $pendingToken = (string)($_SESSION['pending_zone_invite_token'] ?? '');
+            unset($_SESSION['pending_zone_invite_token']);
+            $destination = preg_match('/^[a-f0-9]{64}$/', $pendingToken)
+                ? url('zone/invite-link?token=' . rawurlencode($pendingToken))
+                : (($currentRole === 'administrateur' || $currentRole === 'admin') ? url('admin') : url('salon'));
             if (headers_sent()) {
                 echo "<script>window.location.href=" . json_encode($destination) . ";</script>";
                 exit;
@@ -107,7 +164,11 @@ class AuthController {
                     // Redirection automatique selon le rôle :
                     // Administrateur -> /admin (Dashboard)
                     // Étudiant, Professeur, Délégué -> /salon (Salon Général)
-                    $targetUrl = ($normalizedRole === 'administrateur') ? url('admin') : url('salon');
+                    $pendingToken = (string)($_SESSION['pending_zone_invite_token'] ?? '');
+                    unset($_SESSION['pending_zone_invite_token']);
+                    $targetUrl = preg_match('/^[a-f0-9]{64}$/', $pendingToken)
+                        ? url('zone/invite-link?token=' . rawurlencode($pendingToken))
+                        : (($normalizedRole === 'administrateur') ? url('admin') : url('salon'));
 
                     if (headers_sent()) {
                         echo "<script>window.location.href=" . json_encode($targetUrl) . ";</script>";
@@ -131,7 +192,7 @@ class AuthController {
             }
         }
 
-        $this->renderAuthView('login');
+        $this->renderAuthView('login', compact('baseUrl', 'base', 'assetBase', 'asset', 'error', 'fieldErrors', 'success'));
     }
 
     /**
@@ -143,6 +204,10 @@ class AuthController {
         $fieldErrors = [];
         $success = '';
         $registerErrorStep = 1;
+        $inviteToken = (string)($_GET['zone_invite_token'] ?? $_POST['zone_invite_token'] ?? '');
+        if (preg_match('/^[a-f0-9]{64}$/', $inviteToken)) {
+            $_SESSION['pending_zone_invite_token'] = $inviteToken;
+        }
 
         if (!empty($_SESSION['user_id'])) {
             header('Location: ' . url('profile'));
@@ -269,13 +334,12 @@ class AuthController {
                         $_SESSION['flash_success'] = "Bienvenue sur EPI Tchach ! Votre compte enseignant a été configuré avec succès.";
                     }
 
-                    // Redirection directe :
-                    // Si admin -> /admin, sinon (étudiant, professeur, délégué) -> /salon (Salon Général)
-                    if ($role === 'administrateur') {
-                        header('Location: ' . url('admin'));
-                    } else {
-                        header('Location: ' . url('salon'));
-                    }
+                    $pendingToken = (string)($_SESSION['pending_zone_invite_token'] ?? '');
+                    unset($_SESSION['pending_zone_invite_token']);
+                    $targetUrl = preg_match('/^[a-f0-9]{64}$/', $pendingToken)
+                        ? url('zone/invite-link?token=' . rawurlencode($pendingToken))
+                        : (($role === 'administrateur') ? url('admin') : url('salon'));
+                    header('Location: ' . $targetUrl);
                     exit;
                 } elseif ($error === '') {
                     $error = "Une erreur est survenue lors de l'enregistrement. Veuillez réessayer.";
@@ -310,7 +374,18 @@ class AuthController {
             }
         }
 
-        $this->renderAuthView('register');
+        $this->renderAuthView('register', compact(
+            'baseUrl',
+            'base',
+            'assetBase',
+            'asset',
+            'error',
+            'fieldErrors',
+            'success',
+            'registerErrorStep',
+            'availableFilieres',
+            'activeSchoolYear'
+        ));
     }
 
     /**
@@ -331,6 +406,7 @@ class AuthController {
     public function forgotPassword(): void {
         global $baseUrl, $base, $assetBase, $asset;
         $error = '';
+        $fieldErrors = [];
         $success = '';
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -343,12 +419,106 @@ class AuthController {
                 $error = "L'adresse email saisie n'est pas valide. Vérifiez son format puis réessayez.";
                 $fieldErrors['email'] = $error;
             } else {
-                // Message sécurisé (ne divulgue pas si l'email existe ou non)
-                $success = "Si un compte est associé à cette adresse, un lien de réinitialisation vous a été envoyé.";
+                $request = $this->userModel->createPasswordResetCode($email);
+                $this->clearPasswordResetSession();
+                $_SESSION['password_reset_email'] = $email;
+                $_SESSION['password_reset_user_id'] = $request['user_id'] ?? 0;
+
+                if (($request['status'] ?? '') === 'sent') {
+                    try {
+                        $sent = $this->sendPasswordResetCode($request['email'], $request['code']);
+                    } catch (RuntimeException $exception) {
+                        error_log('Configuration d’envoi du code de réinitialisation invalide : ' . $exception->getMessage());
+                        $sent = false;
+                    }
+                    if (!$sent) {
+                        $this->userModel->invalidatePasswordResetCode((int) $request['user_id']);
+                        $this->clearPasswordResetSession();
+                        error_log('Envoi du code de réinitialisation impossible.');
+                        http_response_code(503);
+                        $error = "Le service d’envoi des codes est momentanément indisponible. Réessayez plus tard.";
+                    }
+                }
+
+                if ($error === '') {
+                    $this->persistSession();
+                    header('Location: ' . url('verify-reset-code'), true, 303);
+                    exit;
+                }
             }
         }
 
-        $this->renderAuthView('forgot-password');
+        $this->renderAuthView('forgot-password', compact('baseUrl', 'base', 'assetBase', 'asset', 'error', 'fieldErrors', 'success'));
+    }
+
+    /**
+     * Vérification du code de récupération reçu par e-mail.
+     */
+    public function verifyResetCode(): void {
+        global $baseUrl, $base, $assetBase, $asset;
+        $error = '';
+        $userId = (int) ($_SESSION['password_reset_user_id'] ?? 0);
+        $email = (string) ($_SESSION['password_reset_email'] ?? '');
+        $success = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+            ? "Si un compte est associé à cette adresse, un code a été envoyé. Vérifiez aussi vos courriers indésirables."
+            : '';
+
+        if ($email === '') {
+            header('Location: ' . url('forgot-password'), true, 303);
+            exit;
+        }
+
+        $localPart = strstr($email, '@', true);
+        $domain = substr(strrchr($email, '@') ?: '', 1);
+        $maskedEmail = $localPart !== false && $localPart !== ''
+            ? substr($localPart, 0, 1) . str_repeat('•', min(5, max(2, strlen($localPart) - 1))) . '@' . $domain
+            : 'votre adresse e-mail';
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (($_POST['action'] ?? '') === 'resend') {
+                if ($userId > 0) {
+                    $user = $this->userModel->findById($userId);
+                    $request = $user ? $this->userModel->createPasswordResetCode((string) $user['email']) : null;
+                    if (($request['status'] ?? '') === 'sent') {
+                        try {
+                            $sent = $this->sendPasswordResetCode($request['email'], $request['code']);
+                        } catch (RuntimeException $exception) {
+                            error_log('Configuration d’envoi du code de réinitialisation invalide : ' . $exception->getMessage());
+                            $sent = false;
+                        }
+                        if (!$sent) {
+                            $this->userModel->invalidatePasswordResetCode($userId);
+                            error_log('Renvoi du code de réinitialisation impossible.');
+                            http_response_code(503);
+                            $error = "Le service d’envoi des codes est momentanément indisponible. Réessayez plus tard.";
+                        } else {
+                            unset($_SESSION['password_reset_verified_at']);
+                            $success = "Un nouveau code a été envoyé. Il expire dans 10 minutes.";
+                        }
+                    } elseif (($request['status'] ?? '') === 'cooldown') {
+                        $error = "Attendez une minute avant de demander un autre code.";
+                    } else {
+                        $error = "Impossible de renvoyer le code. Recommencez la demande.";
+                    }
+                } else {
+                    $success = "Si un compte est associé à cette adresse, un code vous a été envoyé.";
+                }
+            } else {
+                $code = trim((string) ($_POST['code'] ?? ''));
+                $result = $userId > 0
+                    ? $this->userModel->verifyPasswordResetCode($userId, $code)
+                    : 'missing';
+                if ($result === 'verified') {
+                    $_SESSION['password_reset_verified_at'] = time();
+                    $this->persistSession();
+                    header('Location: ' . url('reset-password'), true, 303);
+                    exit;
+                }
+                $error = "Le code est invalide, expiré ou le nombre d’essais est dépassé. Demandez un nouveau code.";
+            }
+        }
+
+        $this->renderAuthView('verify-reset-code', compact('baseUrl', 'base', 'assetBase', 'asset', 'error', 'success', 'maskedEmail'));
     }
 
     /**
@@ -359,16 +529,20 @@ class AuthController {
         $error = '';
         $fieldErrors = [];
         $success = '';
+        $userId = (int) ($_SESSION['password_reset_user_id'] ?? 0);
+
+        if (!$this->passwordResetSessionIsVerified()) {
+            $this->clearPasswordResetSession();
+            $this->persistSession();
+            header('Location: ' . url('forgot-password'), true, 303);
+            exit;
+        }
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            $email = trim($_POST['email'] ?? ($_SESSION['reset_email'] ?? ''));
-            $nouveau_mot_de_passe = $_POST['nouveau_mot_de_passe'] ?? '';
-            $confirmer_mot_de_passe = $_POST['confirmer_mot_de_passe'] ?? '';
+            $nouveau_mot_de_passe = (string) ($_POST['nouveau_mot_de_passe'] ?? '');
+            $confirmer_mot_de_passe = (string) ($_POST['confirmer_mot_de_passe'] ?? '');
 
-            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $error = "L'adresse email saisie n'est pas valide.";
-                $fieldErrors['email'] = $error;
-            } elseif ($nouveau_mot_de_passe === '') {
+            if ($nouveau_mot_de_passe === '') {
                 $error = "Veuillez saisir un nouveau mot de passe.";
                 $fieldErrors['nouveau_mot_de_passe'] = $error;
             } elseif ($confirmer_mot_de_passe === '') {
@@ -377,20 +551,34 @@ class AuthController {
             } elseif (strlen($nouveau_mot_de_passe) < 8) {
                 $error = "Le mot de passe doit comporter au moins 8 caractères.";
                 $fieldErrors['nouveau_mot_de_passe'] = $error;
+            } elseif (!preg_match('/[A-Z]/', $nouveau_mot_de_passe) || !preg_match('/[0-9]/', $nouveau_mot_de_passe)) {
+                $error = "Le mot de passe doit contenir au moins une majuscule et un chiffre.";
+                $fieldErrors['nouveau_mot_de_passe'] = $error;
+            } elseif (!preg_match('/[!@#$%^&*(),.?":{}|<>]/', $nouveau_mot_de_passe)) {
+                $error = "Le mot de passe doit contenir au moins un caractère spécial.";
+                $fieldErrors['nouveau_mot_de_passe'] = $error;
             } elseif ($nouveau_mot_de_passe !== $confirmer_mot_de_passe) {
                 $error = "Les deux mots de passe saisis ne sont pas identiques.";
                 $fieldErrors['confirmer_mot_de_passe'] = $error;
                 $fieldErrors['nouveau_mot_de_passe'] = $error;
             } else {
-                if (!empty($email)) {
-                    $this->userModel->resetPassword($email, $nouveau_mot_de_passe);
+                $resetStatus = $this->userModel->resetPassword($userId, $nouveau_mot_de_passe);
+                if ($resetStatus === 'expired') {
+                    $this->clearPasswordResetSession();
+                    $error = "La vérification a expiré. Demandez un nouveau code.";
+                } elseif ($resetStatus === 'reused') {
+                    $error = "Choisissez un mot de passe différent de votre mot de passe actuel.";
+                    $fieldErrors['nouveau_mot_de_passe'] = $error;
+                } else {
+                    $this->clearPasswordResetSession();
+                    $_SESSION['flash_success'] = "Votre mot de passe a été mis à jour avec succès. Vous pouvez vous connecter.";
+                    $this->persistSession();
+                    header('Location: ' . url('login'), true, 303);
+                    exit;
                 }
-                $_SESSION['flash_success'] = "Votre mot de passe a été mis à jour avec succès. Vous pouvez vous connecter.";
-                header('Location: ' . url('login'));
-                exit;
             }
         }
 
-        $this->renderAuthView('reset-password');
+        $this->renderAuthView('reset-password', compact('baseUrl', 'base', 'assetBase', 'asset', 'error', 'fieldErrors', 'success'));
     }
 }

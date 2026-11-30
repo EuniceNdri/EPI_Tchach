@@ -396,6 +396,10 @@ class ProfileController {
             }
         }
 
+        if (!$isOwnProfile) {
+            unset($user['email']);
+        }
+
         require_once getViewPath('profile/index.php');
     }
 
@@ -415,9 +419,12 @@ class ProfileController {
         $biographie = trim($_POST['biographie'] ?? '');
         $filiere = isset($_POST['filiere']) ? trim((string)$_POST['filiere']) : null;
         $modules = isset($_POST['modules_enseignes']) ? trim((string)$_POST['modules_enseignes']) : null;
-        $annee = filter_input(INPUT_POST, 'annee', FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1, 'max_range' => 5],
-        ]);
+        $anneeInput = $_POST['annee'] ?? null;
+        $annee = $anneeInput !== null && trim((string)$anneeInput) === ''
+            ? 0
+            : filter_var($anneeInput, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => 5],
+            ]);
         $annee = $annee !== false && $annee !== null ? (int)$annee : null;
         $anneeScolaireId = filter_input(INPUT_POST, 'annee_scolaire_id', FILTER_VALIDATE_INT);
         $anneeScolaireId = $anneeScolaireId !== false && $anneeScolaireId !== null ? (int)$anneeScolaireId : null;
@@ -490,7 +497,9 @@ class ProfileController {
         $_SESSION['user_nom'] = $nom;
         $_SESSION['user_prenom'] = $prenom;
         $_SESSION['user_bio'] = $biographie;
-        $_SESSION['user_annee'] = $annee;
+        if ($annee !== null) {
+            $_SESSION['user_annee'] = $annee > 0 ? $annee : null;
+        }
         if ($filiere !== null) {
             $_SESSION['user_filiere'] = $filiere;
         }
@@ -512,7 +521,9 @@ class ProfileController {
                     'biographie' => $biographie,
                     'filiere' => $filiere ?? ($currentUser['filiere'] ?? ''),
                     'modules' => $modules ?? ($currentUser['modules_enseignes'] ?? ''),
-                    'annee' => $annee ?? ($currentUser['annee'] ?? null),
+                    'annee' => $annee !== null
+                        ? ($annee > 0 ? $annee : null)
+                        : ($currentUser['annee'] ?? null),
                     'initials' => $initials,
                     'avatar_url' => !empty($_SESSION['user_avatar'])
                         ? url('public/' . ltrim((string)$_SESSION['user_avatar'], '/'))

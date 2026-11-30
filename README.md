@@ -315,7 +315,20 @@ mysql -u nom_utilisateur -p nom_base < database/migrations/20261109_align_school
 mysql -u nom_utilisateur -p nom_base < database/migrations/20261110_enforce_delegation_assignments.sql
 mysql -u nom_utilisateur -p nom_base < database/migrations/20261121_add_binomages.sql
 mysql -u nom_utilisateur -p nom_base < database/migrations/20261121_add_stories.sql
+mysql -u nom_utilisateur -p nom_base < database/migrations/20261128_restore_zone_administrator_role.sql
+mysql -u nom_utilisateur -p nom_base < database/migrations/20261128_zone_administrators.sql
+mysql -u nom_utilisateur -p nom_base < database/migrations/20261129_zone_join_requests_and_links.sql
+mysql -u nom_utilisateur -p nom_base < database/migrations/20261129_add_password_reset_codes.sql
+mysql -u nom_utilisateur -p nom_base < database/migrations/20261130_add_zone_publication_pins.sql
 ```
+
+La migration `20261128_restore_zone_administrator_role.sql` rétablit temporairement `admin_zone` dans l'énumération historique. La migration `20261128_zone_administrators.sql` déplace ensuite les administrateurs locaux dans une table dédiée, garantit l’appartenance des créateurs à leur zone et convertit les anciens rôles `admin_zone` en rôles `membre`. Les rôles institutionnels restent indépendants des droits d’administration locale.
+
+La migration `20261129_zone_join_requests_and_links.sql` ajoute les demandes d’accès aux zones privées et les liens de partage. Les membres peuvent inviter par nom, courriel ou matricule ; une invitation en zone publique ajoute directement la personne, tandis qu’une demande en zone privée doit être approuvée par un administrateur de cette zone.
+
+La migration `20261129_add_password_reset_codes.sql` active la vérification des codes de récupération avant la réinitialisation d’un mot de passe. Les codes à 6 chiffres expirent après 10 minutes, sont limités à 5 essais et ne peuvent être renvoyés qu’une fois par minute. Le serveur doit disposer d’un transport compatible avec `mail()` ; définir `MAIL_FROM` dans l’environnement avec une adresse d’expédition valide est recommandé.
+
+La migration `20261130_add_zone_publication_pins.sql` ajoute l’épinglage local des publications dans la gestion des zones, sans modifier leur statut de résolution ou de fermeture.
 
 Sauvegardez la base avant toute migration. La première migration crée `filieres`, ajoute `utilisateurs.filiere_id` et relie les inscriptions étudiantes existantes sans supprimer la colonne historique `filiere`. Les migrations suivantes ajoutent les fonctionnalités du forum, les interactions des salons, les réglages administrables de la landing, les tables d’amitié et de messagerie privée, les suppressions et pièces jointes des messages, les tags et mentions, la classification image/document et l'ordre des pièces jointes, puis alignent les rôles de compte et les responsabilités par zone. La migration des rôles convertit les anciens comptes `moderateur` et `delegue_general` en comptes étudiants. La migration `20261110_enforce_delegation_assignments.sql` applique ensuite les règles d’attribution : un seul Délégué Général, un seul Délégué de classe par filière, un Délégué de classe étudiant rattaché à sa propre filière et automatiquement membre de la zone Délégation. Si plusieurs Délégués Généraux existent lors de cette migration, le compte ayant l’identifiant le plus élevé est conservé. La migration `20261121_add_binomages.sql` ajoute `utilisateurs.annee` (nullable pour préserver les comptes existants) et la table `binomages`. La migration `20261121_add_stories.sql` ajoute les stories éphémères et leurs vues. L'application doit imposer l'année d'étude à la création des nouveaux comptes étudiants et vérifier la filière et les années avant une demande. Ne pas utiliser `database.sql` pour mettre à jour une base existante : ce script initialise une base et commence par la supprimer.
 

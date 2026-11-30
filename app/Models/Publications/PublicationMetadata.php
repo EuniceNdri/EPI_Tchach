@@ -18,15 +18,59 @@ class PublicationMetadata {
         }
     }
 
-    public function getActiveTags(): array {
+    public function getActiveTags(int $limit = 6): array {
         if (!$this->pdo) {
             return [];
         }
 
-        $statement = $this->pdo->query(
-            "SELECT id, nom FROM tags_publication WHERE statut = 'actif' ORDER BY nom"
-        );
-        return $statement ? $statement->fetchAll(PDO::FETCH_ASSOC) : [];
+        try {
+            $statement = $this->pdo->prepare(
+                "SELECT t.id, t.nom,
+                        (SELECT COUNT(*) FROM publications_tags pt
+                         JOIN publications p ON p.id = pt.publication_id AND p.est_signale = 0
+                         WHERE pt.tag_id = t.id) AS publications_count
+                 FROM tags_publication t
+                 WHERE t.statut = 'actif'
+                 ORDER BY publications_count DESC, t.nom ASC
+                 LIMIT :limit"
+            );
+            $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $statement->execute();
+            $tags = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+            // Si aucune publication n'est encore tagguée ou si la liste est vide,
+            // initialiser les tags par défaut et calculer le décompte basé sur les publications réelles
+            if (empty($tags) || (int)($tags[0]['publications_count'] ?? 0) === 0) {
+                $defaultNames = ['Examens', 'DevWeb', 'Algorithmique', 'Stage', 'ProjetTutore', 'Entraide'];
+                foreach ($defaultNames as $name) {
+                    $ins = $this->pdo->prepare("INSERT IGNORE INTO tags_publication (nom, statut) VALUES (?, 'actif')");
+                    $ins->execute([$name]);
+                }
+
+                $statement = $this->pdo->prepare(
+                    "SELECT t.id, t.nom,
+                            (
+                                SELECT COUNT(*) FROM publications p 
+                                WHERE p.est_signale = 0 AND (
+                                    EXISTS (SELECT 1 FROM publications_tags pt WHERE pt.publication_id = p.id AND pt.tag_id = t.id)
+                                    OR p.titre LIKE CONCAT('%', t.nom, '%')
+                                    OR p.contenu LIKE CONCAT('%', t.nom, '%')
+                                )
+                            ) AS publications_count
+                     FROM tags_publication t
+                     WHERE t.statut = 'actif'
+                     ORDER BY publications_count DESC, t.nom ASC
+                     LIMIT :limit"
+                );
+                $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
+                $statement->execute();
+                $tags = $statement->fetchAll(PDO::FETCH_ASSOC);
+            }
+
+            return $tags ?: [];
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 
     public function getAdminTags(): array {
